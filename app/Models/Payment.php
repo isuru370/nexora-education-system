@@ -20,6 +20,8 @@ class Payment extends Model
         'amount',
         'discount_amount',
         'multi_class_discount',
+        'class_schedule_id',
+        'payment_slot',
         'paid_at',
         'payment_month',
         'active_month_lock',
@@ -126,5 +128,11 @@ class Payment extends Model
         public function deletedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'deleted_by');
+    }
+
+    /** Per class day: the class day this payment is for. */
+    public function classSchedule()
+    {
+        return $this->belongsTo(ClassSchedule::class);
     }
 }

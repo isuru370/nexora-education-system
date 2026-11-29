@@ -117,6 +117,12 @@ class StoreStudentClassRequest extends FormRequest
                 'boolean',
             ],
 
+            // Payment Rules > per class day payments
+            'payment_type' => [
+                'sometimes',
+                'in:monthly,per_day',
+            ],
+
             'is_ongoing' => [
                 'sometimes',
                 'boolean',

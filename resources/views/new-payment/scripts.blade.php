@@ -692,8 +692,65 @@ document.addEventListener('DOMContentLoaded', function () {
     |--------------------------------------------------------------------------
     */
 
+    /* ---------- per class day: the days ticked ---------- */
+
+    const perDayStatus = {
+        paid: 'Paid', due: 'To pay', upcoming: 'In advance', absent: 'Did not attend', cancelled: 'Cancelled'
+    };
+
+    function selectedPerDayIds() {
+        return Array.from(document.querySelectorAll('#pmi-days-list input[type=checkbox]:checked'))
+            .map(function (input) { return Number(input.value); });
+    }
+
+    function applyPerDayAmount() {
+        if (!monthInfo || !monthInfo.per_day) return;
+        const total = selectedPerDayIds().length * Number(monthInfo.per_day.fee || 0);
+        const finalFee = document.getElementById('payment-final-fee');
+        const amount = document.getElementById('payment-amount');
+        const discount = document.getElementById('payment-discount');
+        if (finalFee) finalFee.value = total.toFixed(2);
+        if (amount) amount.value = total.toFixed(2);
+        if (discount) discount.value = '0';
+    }
+
+    function renderPerDay() {
+        const box = document.getElementById('pmi-days');
+        const list = document.getElementById('pmi-days-list');
+        if (!box || !list) return;
+
+        if (!monthInfo || !monthInfo.per_day) {
+            box.classList.add('tw:hidden!');
+            list.innerHTML = '';
+            return;
+        }
+
+        const days = monthInfo.per_day.days || [];
+        // the first day to pay is ticked (a due one, else the next in advance)
+        const first = days.find(function (d) { return d.status === 'due'; })
+            || days.find(function (d) { return d.status === 'upcoming'; });
+
+        document.getElementById('pmi-days-fee').textContent = 'Rs. ' + formatMoney(monthInfo.per_day.fee);
+        list.innerHTML = days.length ? days.map(function (day) {
+            const open = day.status === 'due' || day.status === 'upcoming';
+            const checked = first && Number(first.schedule_id) === Number(day.schedule_id);
+            return '<label class="ui-form-check tw:border! tw:rounded! tw:px-3! tw:py-1! tw:mb-0!' + (open ? '' : ' tw:text-bs-secondary!') + '">'
+                + '<input class="ui-form-check-input" type="checkbox" value="' + day.schedule_id + '"'
+                + (open ? '' : ' disabled') + (checked ? ' checked' : '') + (day.status === 'paid' ? ' checked' : '') + '> '
+                + escapeHtml(day.label) + ' <small>(' + (perDayStatus[day.status] || day.status) + ')</small></label>';
+        }).join('') : '<span class="tw:text-bs-secondary!">No class days in this month (the class needs a timetable).</span>';
+
+        // a paid day shows ticked but is not sent
+        list.querySelectorAll('input[disabled]').forEach(function (input) { input.checked = false; });
+        list.querySelectorAll('input').forEach(function (input) { input.addEventListener('change', applyPerDayAmount); });
+
+        box.classList.remove('tw:hidden!');
+        applyPerDayAmount();
+    }
+
     function resetMonthInfo() {
         monthInfo = null;
+        renderPerDay();
         document.getElementById('payment-month-info')?.classList.add('tw:hidden!');
         const discount = document.getElementById('payment-discount');
         if (discount) discount.readOnly = false;
@@ -814,6 +871,9 @@ document.addEventListener('DOMContentLoaded', function () {
             discountInput.readOnly = true;
             setAmountFromOption();
         }
+
+        // Per class day: the days to pay set the amount
+        renderPerDay();
     }
 
     document.getElementById('payment-fee-option')?.addEventListener('change', setAmountFromOption);
@@ -916,6 +976,12 @@ document.addEventListener('DOMContentLoaded', function () {
                         document.getElementById('payment-amount')?.value || 0
                     );
 
+                    // Per class day: the days ticked (one payment each, at once)
+                    const perDayIds = monthInfo && monthInfo.per_day ? selectedPerDayIds() : [];
+                    if (monthInfo && monthInfo.per_day && !perDayIds.length) {
+                        throw new Error('Choose the class day(s) to pay.');
+                    }
+
                     const data = {
                         code: currentStudent ? currentStudent.custom_id : '',
                         enrollment_id: enrollmentIds[0],
@@ -930,14 +996,16 @@ document.addEventListener('DOMContentLoaded', function () {
                         note: note
                     };
 
-                    const response = await fetch(payUrl, {
+                    const response = await fetch(perDayIds.length ? bulkPayUrl : payUrl, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'Accept': 'application/json',
                             'X-CSRF-TOKEN': csrfToken()
                         },
-                        body: JSON.stringify(data)
+                        body: JSON.stringify(perDayIds.length
+                            ? { payments: [Object.assign({}, data, { schedule_ids: perDayIds })] }
+                            : data)
                     });
 
                     const result = await response.json();
@@ -963,6 +1031,14 @@ document.addEventListener('DOMContentLoaded', function () {
                     );
 
                 } else {
+
+                    // a class paid per class day needs its days: pay it on its own
+                    const perDayClass = enrollmentIds.map(function (id) {
+                        return currentClasses.find(function (item) { return Number(item.enrollment_id) === Number(id); });
+                    }).find(function (item) { return item && item.payment_type === 'per_day'; });
+                    if (perDayClass) {
+                        throw new Error((perDayClass.class_name || 'A class') + ' is paid per class day: pay it on its own to choose the days.');
+                    }
 
                     const multiClass = multiClassDiscounts(enrollmentIds);
 
@@ -1081,6 +1157,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         show('teacher') && `Teacher: ${escapeHtml(row.teacher_name || row.teacher || '-')}<br>`,
                         show('fee_option') && (row.fee_option_name || row.fee_option) && `Option: ${escapeHtml(row.fee_option_name || row.fee_option)}<br>`,
                         show('month') && `Month: ${escapeHtml(row.payment_month || '-')}<br>`,
+                        row.class_day && `Class day: ${escapeHtml(row.class_day)}<br>`,
                         show('receipt_number') && `Receipt: ${escapeHtml(row.receipt_no || row.receipt_number || '-')}<br>`,
                         show('fees') && `Class Fee: Rs. ${formatMoney(classFee)}<br>`,
                         show('fees') && hallFee > 0 && `Hall Fee: Rs. ${formatMoney(hallFee)}<br>`,
