@@ -32,6 +32,11 @@
                 'title' => 'Print receipt after payment',
                 'text' => 'The staff app prints a receipt after a class fee payment. Turn off to save the payment without printing. A receipt can still be reprinted from Today Payments. On by default.',
             ],
+            'per_day' => [
+                'icon' => 'bi-calendar-week tw:text-(color:--nx-blue)!',
+                'title' => 'Per class day payments',
+                'text' => 'A class can be paid for each day it is held (e.g. Rs 250 a week) instead of by the month: set Payment type = Per class day on the class. The fee option is the fee of one day. Cancelled days and days the student did not attend are not charged; later days can be paid in advance. No hall fee and no multi-class discount for these classes.',
+            ],
         ];
     @endphp
 

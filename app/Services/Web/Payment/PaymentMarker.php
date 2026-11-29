@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\StudentClassEnrollment;
 use App\Services\Web\Receipt\ReceiptNumberService;
 use App\Support\HallFee;
+use App\Support\PerDayFee;
 use App\Support\PaymentRules;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -68,6 +69,16 @@ class PaymentMarker
             throw new \InvalidArgumentException('Invalid payment month.');
         }
 
+        // 5b. Per class day (Payment Rules + the class's payment type): the
+        //     class day this payment is for - in this month, to pay, not paid
+        $perDay = PerDayFee::isPerDay($enrollment);
+        $scheduleId = null;
+        if ($perDay) {
+            $day = PerDayFee::payableDays($enrollment, $paymentMonth, array_filter([(int) ($data['class_schedule_id'] ?? 0)]))[0];
+            $scheduleId = $day['schedule_id'];
+            $data['note'] = trim(($data['note'] ?? '') . ' [Class day ' . $day['label'] . ']');
+        }
+
         // 6. Amount
         $amount = isset($data['amount']) ? (float) $data['amount'] : 0;
         if ($amount <= 0) {
@@ -85,7 +96,8 @@ class PaymentMarker
 
         // Multi-class discount: set by PaymentService::bulkPay (never by the
         // cashier), off the class fee only
-        $multiClassDiscount = round(min(
+        // (not for a class paid per day)
+        $multiClassDiscount = $perDay ? 0.0 : round(min(
             max((float) ($data['multi_class_discount'] ?? 0), 0),
             max((float) $enrollment->final_fee, 0)
         ), 2);
@@ -156,6 +168,8 @@ class PaymentMarker
                 ->select('id'))
             ->whereDate('payment_month', $paymentMonth)
             ->where('status', 'completed')
+            // a class paid per day: each day is checked above (5b)
+            ->when($perDay, fn ($query) => $query->whereRaw('1 = 0'), fn ($query) => $query->whereNull('class_schedule_id'))
             ->exists();
 
         if ($alreadyPaid) {
@@ -194,6 +208,8 @@ class PaymentMarker
                 'multi_class_discount' => $multiClassDiscount,
                 'paid_at' => $paidAt,
                 'payment_month' => $paymentMonth,
+                'class_schedule_id' => $scheduleId,
+                'payment_slot' => $scheduleId ?? 0,
                 'payment_method' => $paymentMethod,
                 'status' => 'completed',
                 'receipt_number' => $receiptNumber,

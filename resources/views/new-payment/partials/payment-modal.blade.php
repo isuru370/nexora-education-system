@@ -201,6 +201,11 @@
                                 <label for="payment-fee-option" class="ui-form-label tw:font-semibold! tw:mb-1!">Fee option for this month</label>
                                 <select id="payment-fee-option" class="ui-form-select"></select>
                             </div>
+                            {{-- Per class day: the class days of the month to pay --}}
+                            <div id="pmi-days" class="tw:mt-2! tw:hidden!">
+                                <div class="ui-form-label tw:font-semibold! tw:mb-1!">Class days to pay (<span id="pmi-days-fee"></span> a day)</div>
+                                <div id="pmi-days-list" class="tw:flex! tw:flex-wrap! tw:gap-2!"></div>
+                            </div>
                             <div id="pmi-tute" class="ui-form-check tw:mt-2! tw:hidden!">
                                 <input class="ui-form-check-input" type="checkbox" id="payment-give-tute">
                                 <label class="ui-form-check-label" for="payment-give-tute" id="pmi-tute-label">Give tute</label>

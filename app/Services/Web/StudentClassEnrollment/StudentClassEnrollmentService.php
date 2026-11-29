@@ -844,9 +844,9 @@ class StudentClassEnrollmentService
 
         $hallFeeNow = \App\Support\MonthFee::hallFeeCache();
 
-        $rows = $enrollments->map(function (StudentClassEnrollment $enrollment) use ($hallFeeNow) {
+        $rows = $enrollments->map(function (StudentClassEnrollment $enrollment) use ($hallFeeNow, $start) {
             $student = $enrollment->student;
-            $fee = \App\Support\MonthFee::forEnrollment($enrollment, $enrollment->payments, $hallFeeNow($enrollment));
+            $fee = \App\Support\MonthFee::forEnrollment($enrollment, $enrollment->payments, $hallFeeNow($enrollment), $start);
 
             return $fee + [
                 'enrollment_id' => $enrollment->id,

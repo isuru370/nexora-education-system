@@ -28,6 +28,7 @@ use App\Support\AttendanceRules;
 use App\Support\CardMode;
 use App\Support\HallFee;
 use App\Support\MultiClassDiscount;
+use App\Support\PerDayFee;
 use App\Support\PaymentRules;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -149,6 +150,9 @@ class OfflineStaffService
                 'hall_fee' => $hallFee,
                 'payable' => $gross,
                 'paid_months' => $paidMonths[$this->enrollmentKey($enrollment)] ?? [],
+                // per class day: this month's days (paid / due / upcoming ...)
+                'payment_type' => PerDayFee::isPerDay($enrollment) ? PerDayFee::PER_DAY : PerDayFee::MONTHLY,
+                'per_day' => PerDayFee::isPerDay($enrollment) ? PerDayFee::month($enrollment, $day) : null,
             ];
         }
 
@@ -600,6 +604,8 @@ class OfflineStaffService
                 'discount_amount' => $item['discount_amount'] ?? 0,
                 'payment_month' => $item['payment_month'] . '-01',
                 'fee_option_id' => $item['fee_option_id'] ?? null,
+                // per class day: the day paid
+                'class_schedule_id' => $item['class_schedule_id'] ?? null,
                 'payment_method' => 'cash',
                 'mark_method' => $item['mark_method'] ?? 'qr_mobile',
                 'paid_at' => $at,

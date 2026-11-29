@@ -34,6 +34,11 @@ class HallFee
      */
     public static function forClass(int $studentClassId, ?int $classCategoryFeeId): array
     {
+        // a class paid per class day has no hall fee
+        if (PerDayFee::isPerDay($studentClassId)) {
+            return ['fee' => 0.0, 'hall' => null];
+        }
+
         $pattern = ClassSchedulePattern::query()
             ->with('hall:id,hall_name,hall_price')
             ->where('student_class_id', $studentClassId)
