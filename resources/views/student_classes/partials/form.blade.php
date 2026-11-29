@@ -12,6 +12,8 @@
 
     $selectedIsActive = old('is_active', $studentClass->is_active ?? true);
     $selectedIsOngoing = old('is_ongoing', $studentClass->is_ongoing ?? false);
+    $perDayEnabled = \App\Support\PerDayFee::enabled();
+    $selectedPaymentType = old('payment_type', $studentClass->payment_type ?? 'monthly');
 
     $effectiveFrom = old(
         'effective_from',
@@ -375,6 +377,38 @@
                 </template>
             </div>
         </div>
+
+        {{-- ================================================== --}}
+        {{-- PAYMENT TYPE (Payment Rules > Per class day payments) --}}
+        {{-- ================================================== --}}
+        @if ($perDayEnabled)
+            <div class="tw:shrink-0 tw:max-w-full tw:px-3 tw:mt-6 tw:flex-[0_0_auto] tw:w-[100%]">
+                <div class="section-card tw:p-6!">
+                    <h6 class="section-title">
+                        <i class="bi bi-calendar-week tw:mr-2!"></i> Payment Type
+                    </h6>
+
+                    <div class="tw:flex! tw:gap-6! tw:flex-wrap!">
+                        <div class="ui-form-check">
+                            <input type="radio" name="payment_type" value="monthly" id="payment_type_monthly" class="ui-form-check-input"
+                                {{ $selectedPaymentType !== 'per_day' ? 'checked' : '' }}>
+                            <label for="payment_type_monthly" class="ui-form-check-label tw:font-semibold!">Monthly</label>
+                        </div>
+                        <div class="ui-form-check">
+                            <input type="radio" name="payment_type" value="per_day" id="payment_type_per_day" class="ui-form-check-input"
+                                {{ $selectedPaymentType === 'per_day' ? 'checked' : '' }}>
+                            <label for="payment_type_per_day" class="ui-form-check-label tw:font-semibold!">Per class day</label>
+                        </div>
+                    </div>
+                    <p class="tw:text-bs-secondary! tw:mb-0! tw:mt-2!">
+                        Per class day: the fee options above are the fee of <strong>one class day</strong> (e.g. 250).
+                        Students pay for each day the class is held; cancelled days and days they did not attend are
+                        not charged. No hall fee. The class needs a timetable.
+                    </p>
+                    @error('payment_type')<div class="ui-invalid-feedback tw:block!">{{ $message }}</div>@enderror
+                </div>
+            </div>
+        @endif
 
         {{-- ================================================== --}}
         {{-- STATUS --}}

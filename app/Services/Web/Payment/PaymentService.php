@@ -365,6 +365,42 @@ class PaymentService
      * - Optional per payment.
      * - If discount_amount is missing, PaymentMarker uses 0.
      */
+    /**
+     * Per class day: an item for several class days (schedule_ids) becomes
+     * one payment per day, the amount (and discount) shared out equally.
+     */
+    public static function splitPerDay(array $payments): array
+    {
+        $out = [];
+
+        foreach ($payments as $item) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($item['schedule_ids'] ?? [])))));
+            unset($item['schedule_ids']);
+
+            if ($ids === []) {
+                $out[] = $item;
+                continue;
+            }
+
+            $count = count($ids);
+            $share = function (float $total, int $index) use ($count): float {
+                $each = floor($total * 100 / $count) / 100;
+
+                return $index === $count - 1 ? round($total - $each * ($count - 1), 2) : $each;
+            };
+
+            foreach ($ids as $index => $scheduleId) {
+                $out[] = array_merge($item, [
+                    'class_schedule_id' => $scheduleId,
+                    'amount' => $share((float) ($item['amount'] ?? 0), $index),
+                    'discount_amount' => $share((float) ($item['discount_amount'] ?? 0), $index),
+                ]);
+            }
+        }
+
+        return $out;
+    }
+
     public function bulkPay(array $payments): array
     {
         /*
@@ -378,6 +414,8 @@ class PaymentService
                 'No payments provided.'
             );
         }
+
+        $payments = self::splitPerDay(array_values($payments));
 
         /*
         |--------------------------------------------------------------------------

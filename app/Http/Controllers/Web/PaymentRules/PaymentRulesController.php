@@ -32,6 +32,7 @@ class PaymentRulesController extends Controller
             'no_attendance' => ['nullable', 'boolean'],
             'tute' => ['nullable', 'boolean'],
             'print_receipt' => ['nullable', 'boolean'],
+            'per_day' => ['nullable', 'boolean'],
             'before_minutes' => ['nullable', 'integer', 'min:0', 'max:' . AttendanceRules::MAX_MINUTES],
             'after_minutes' => ['nullable', 'integer', 'min:0', 'max:' . AttendanceRules::MAX_MINUTES],
             'no_time_limit' => ['nullable', 'boolean'],
@@ -55,6 +56,7 @@ class PaymentRulesController extends Controller
             'no_attendance' => (bool) ($validated['no_attendance'] ?? false),
             'tute' => (bool) ($validated['tute'] ?? false),
             'print_receipt' => (bool) ($validated['print_receipt'] ?? false),
+            'per_day' => (bool) ($validated['per_day'] ?? false),
         ]);
 
         AttendanceRules::save([

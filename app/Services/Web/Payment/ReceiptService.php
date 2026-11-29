@@ -413,6 +413,8 @@ class ReceiptService
             'total_fee' => round((float) ($paymentData['fee']['total_fee'] ?? $classFee), 2),
             'discount_amount' => round((float) ($paymentData['fee']['discount_amount'] ?? 0), 2),
             'multi_class_discount' => round((float) ($paymentData['fee']['multi_class_discount'] ?? 0), 2),
+            // per class day: the day paid
+            'class_day' => $paymentData['fee']['class_day'] ?? null,
             'paid_amount' => round((float) ($paymentData['fee']['paid_amount'] ?? $payment->amount), 2),
             'payment_month' => $payment->payment_month
                 ? \Illuminate\Support\Carbon::parse($payment->payment_month)->format('Y F')

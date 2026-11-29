@@ -71,7 +71,9 @@ class MultiClassDiscount
     /** Does this enrollment count as a class for the discount? */
     public static function counts(StudentClassEnrollment $enrollment): bool
     {
-        return !$enrollment->is_free_card && (float) $enrollment->final_fee > 0;
+        // a class paid per class day is not part of it
+        return !$enrollment->is_free_card && (float) $enrollment->final_fee > 0
+            && !PerDayFee::isPerDay($enrollment);
     }
 
     /**

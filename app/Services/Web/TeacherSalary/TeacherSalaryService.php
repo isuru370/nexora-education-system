@@ -675,16 +675,16 @@ class TeacherSalaryService
         $hallFeeNow = \App\Support\MonthFee::hallFeeCache();
         $byClass = $inSalary->groupBy('student_class_id');
 
-        $classRows = $classes->map(function (StudentClass $class) use ($byClass, $hallFeeNow) {
+        $classRows = $classes->map(function (StudentClass $class) use ($byClass, $hallFeeNow, $start) {
             $classPayments = $byClass->get($class->id, collect());
             $byCategory = $classPayments->groupBy(fn ($s) => optional($s->enrollment)->class_category_fee_id);
 
-            $categories = $class->categoryFees->map(function ($categoryFee) use ($class, $byCategory, $hallFeeNow) {
+            $categories = $class->categoryFees->map(function ($categoryFee) use ($class, $byCategory, $hallFeeNow, $start) {
                 $payments = $byCategory->get($categoryFee->id, collect());
 
                 $status = ['paid' => 0, 'partial' => 0, 'unpaid' => 0, 'freecard' => 0, 'payable' => 0.0, 'paid_amount' => 0.0];
                 foreach ($class->enrollments->where('class_category_fee_id', $categoryFee->id) as $enrollment) {
-                    $fee = \App\Support\MonthFee::forEnrollment($enrollment, $enrollment->payments, $hallFeeNow($enrollment));
+                    $fee = \App\Support\MonthFee::forEnrollment($enrollment, $enrollment->payments, $hallFeeNow($enrollment), $start);
                     $status[$fee['status']]++;
                     $status['payable'] += $fee['payable'];
                     $status['paid_amount'] += $fee['paid'];

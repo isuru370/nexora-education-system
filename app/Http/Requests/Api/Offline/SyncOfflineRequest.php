@@ -39,6 +39,7 @@ class SyncOfflineRequest extends FormRequest
             'items.*.fee_option_id' => ['nullable', 'integer'],
             'items.*.receipt_number' => ['nullable', 'string', 'max:50'],
             'items.*.multi_class_discount' => ['nullable', 'numeric', 'min:0'],
+            'items.*.class_schedule_id' => ['nullable', 'integer'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
             // enrollment
             'items.*.student_class_id' => ['required_if:items.*.type,enrollment', 'nullable', 'integer'],
