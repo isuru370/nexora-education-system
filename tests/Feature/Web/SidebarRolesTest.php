@@ -57,8 +57,19 @@ class SidebarRolesTest extends TestCase
     {
         $branchAdmin = $this->makeRoleUser('BRANCH_ADMIN', $this->inst['b1']);
 
-        $this->actingAs($branchAdmin)->get('/reports/institute-income')->assertForbidden();
         $this->actingAs($branchAdmin)->get('/reports/monthly-collection')->assertForbidden();
+    }
+
+    public function test_branch_admin_sees_institute_income_of_own_branch_only(): void
+    {
+        $branchAdmin = $this->makeRoleUser('BRANCH_ADMIN', $this->inst['b1']);
+
+        $this->actingAs($branchAdmin)->get('/reports/institute-income')->assertOk();
+        $this->actingAs($branchAdmin)->get('/reports/institute-income/expenses')->assertOk();
+
+        // another branch: refused (back to the report with an error)
+        $this->actingAs($branchAdmin)->get('/reports/institute-income?branch_id=' . $this->inst['b2'])
+            ->assertRedirect()->assertSessionHas('error');
     }
 
     /** Only the sidebar's HTML of a page. */
@@ -87,10 +98,10 @@ class SidebarRolesTest extends TestCase
         }
 
         $branchAdmin = $this->sidebarOf($this->makeRoleUser('BRANCH_ADMIN', $this->inst['b1']));
-        foreach (['Teacher Salaries', 'Institute Expenses', 'Extra Incomes', 'Branch-wise Collection'] as $text) {
+        foreach (['Teacher Salaries', 'Institute Expenses', 'Extra Incomes', 'Branch-wise Collection', 'Institute Income'] as $text) {
             $this->assertStringContainsString($text, $branchAdmin);
         }
-        foreach (['Institute Income', 'Monthly Collection', 'Administration', 'Nexora Admin', 'Staff App QR'] as $text) {
+        foreach (['Monthly Collection', 'Administration', 'Nexora Admin', 'Staff App QR'] as $text) {
             $this->assertStringNotContainsString($text, $branchAdmin);
         }
     }
