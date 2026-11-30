@@ -2939,7 +2939,8 @@ Route::prefix('reports')
         Route::controller(InstituteIncomeReportController::class)
             ->prefix('institute-income')
             ->name('institute-income.')
-            ->middleware('role:ADMIN')
+            // branch admins see their own branches (PaymentReportQuery::filter)
+            ->middleware('role:ADMIN,BRANCH_ADMIN')
             ->group(function () {
                 // Dashboard chart (JSON)
                 Route::get('/yearly', 'yearly')->name('yearly');
