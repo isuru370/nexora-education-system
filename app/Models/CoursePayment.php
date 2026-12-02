@@ -19,6 +19,8 @@ class CoursePayment extends Model
         'payment_method',
         'mark_method',
         'receipt_number',
+        'offline_receipt_number',
+        'local_uuid',
         'paid_at',
         'status',
         'user_id',

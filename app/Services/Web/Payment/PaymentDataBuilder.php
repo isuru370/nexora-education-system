@@ -603,6 +603,8 @@ class PaymentDataBuilder
             'payment_id' => $payment->id,
 
             'receipt_number' => $payment->receipt_number,
+            // printed on the staff app when it was taken offline (OF-...)
+            'offline_receipt_number' => $payment->offline_receipt_number,
 
             'payment_month' => $paymentMonth,
 
@@ -749,6 +751,8 @@ class PaymentDataBuilder
             'id' => $payment->id,
 
             'receipt_number' => $payment->receipt_number,
+            // printed on the staff app when it was taken offline (OF-...)
+            'offline_receipt_number' => $payment->offline_receipt_number,
 
             'amount' => (float) $payment->amount,
 

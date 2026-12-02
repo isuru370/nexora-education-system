@@ -62,9 +62,9 @@ class StudentAdmissionService
                 'payment_method' => 'cash',
                 'status' => AdmissionPayment::STATUS_PAID,
                 'paid_at' => $paidAt ?? now(),
-                'receipt_number' => $receiptNumber && !AdmissionPayment::query()->where('receipt_number', $receiptNumber)->exists()
-                    ? $receiptNumber
-                    : $this->receiptNumberService->generate(),
+                // offline staff app: the phone's receipt (OF-...) is kept, the REC number is the receipt
+                'receipt_number' => $this->receiptNumberService->generate(),
+                'offline_receipt_number' => $receiptNumber ? mb_substr(trim($receiptNumber), 0, 50) : null,
                 'user_id' => auth()->id(),
             ]);
 

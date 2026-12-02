@@ -143,13 +143,15 @@ class OfflineRegistrationTest extends TestCase
         // admission paid when the phone took it, with the phone's receipt
         $admission = DB::table('admission_payments')->where('student_id', $row->id)->first();
         $this->assertSame('2026-10-13 15:01:00', Carbon::parse($admission->paid_at)->format('Y-m-d H:i:s'));
-        $this->assertSame('OF-A3F2-0009', $admission->receipt_number);
+        $this->assertSame('OF-A3F2-0009', $admission->offline_receipt_number);
+        $this->assertStringStartsWith('REC-', $admission->receipt_number);
 
         $enrolled = DB::table('student_class_enrollments')->where('student_id', $row->id)->where('student_class_id', $this->inst['c1'])->first();
         $this->assertNotNull($enrolled);
         $this->assertSame(1, DB::table('student_attendances')->where('student_id', $row->id)->where('class_schedule_id', $this->inst['schedule'])->count());
         $paid = DB::table('payments')->where('student_class_enrollment_id', $enrolled->id)->first();
-        $this->assertSame('OF-A3F2-0010', $paid->receipt_number);
+        $this->assertSame('OF-A3F2-0010', $paid->offline_receipt_number);
+        $this->assertStringStartsWith('REC-', $paid->receipt_number);
         $this->assertSame('2026-10-13 15:04:00', Carbon::parse($paid->paid_at)->format('Y-m-d H:i:s'));
 
         // no phone number kept on the Offline Sync page
