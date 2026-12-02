@@ -4600,6 +4600,9 @@ textarea.ui-form-control.ui-is-invalid {
 .tw\:text-\[38px\] {
   font-size: 38px;
 }
+.tw\:text-\[length\:0\.85rem\]\! {
+  font-size: 0.85rem !important;
+}
 .tw\:text-\[length\:1\.1rem\]\! {
   font-size: 1.1rem !important;
 }

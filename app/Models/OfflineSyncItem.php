@@ -23,6 +23,9 @@ class OfflineSyncItem extends Model
         'payment_id',
         'student_id',
         'student_class_enrollment_id',
+        'course_attendance_id',
+        'course_payment_id',
+        'course_enrollment_id',
         'reviewed_at',
         'reviewed_by',
     ];
@@ -61,5 +64,20 @@ class OfflineSyncItem extends Model
     public function attendance(): BelongsTo
     {
         return $this->belongsTo(StudentAttendance::class, 'student_attendance_id');
+    }
+
+    public function coursePayment(): BelongsTo
+    {
+        return $this->belongsTo(CoursePayment::class);
+    }
+
+    public function courseEnrollment(): BelongsTo
+    {
+        return $this->belongsTo(CourseEnrollment::class);
+    }
+
+    public function courseAttendance(): BelongsTo
+    {
+        return $this->belongsTo(CourseAttendance::class);
     }
 }

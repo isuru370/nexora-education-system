@@ -28,6 +28,7 @@ class Payment extends Model
         'payment_method',
         'status',
         'receipt_number',
+        'offline_receipt_number',
         'reference_number',
         'local_uuid',
         'is_synced',

@@ -5,6 +5,11 @@ namespace App\Services\Api\Offline;
 use App\Http\Requests\Api\Student\MobileCardStudentRequest;
 use App\Http\Requests\Api\Student\MobileTemporaryStudentRequest;
 use App\Models\Admission;
+use App\Models\Course;
+use App\Models\CourseAttendance;
+use App\Models\CourseEnrollment;
+use App\Models\CoursePayment;
+use App\Models\CourseSession;
 use App\Models\ClassCategoryFeeOption;
 use App\Models\ClassSchedule;
 use App\Models\Grade;
@@ -17,6 +22,10 @@ use App\Models\StudentClassEnrollment;
 use App\Models\TemporaryIdCard;
 use App\Services\Api\StudentClass\StudentClassService;
 use App\Services\Branch\BranchAccessService;
+use App\Services\Course\CourseApiPresenter;
+use App\Services\Course\CourseAttendanceService;
+use App\Services\Course\CourseEnrollmentService;
+use App\Services\Course\CoursePaymentService;
 use App\Services\Notification\AttendanceNotificationService;
 use App\Services\Web\Attendance\AttendanceMarker;
 use App\Services\Web\Payment\PaymentMarker;
@@ -26,6 +35,7 @@ use App\Services\Web\Student\Registtration\StudentTemporaryRegistrationService;
 use App\Services\Web\StudentClassEnrollment\StudentClassEnrollmentService;
 use App\Support\AttendanceRules;
 use App\Support\CardMode;
+use App\Support\Features;
 use App\Support\HallFee;
 use App\Support\MultiClassDiscount;
 use App\Support\PerDayFee;
@@ -38,7 +48,8 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Staff app offline mode: attendance, payments, new students, class enrollments.
+ * Staff app offline mode: attendance, payments, new students, class enrollments,
+ * and (feature "courses") course attendance, payments and enrollments.
  *
  *  pack(): what the phone needs to work without internet today - today's
  *          classes, the branch's students (codes, name, grade), fees and
@@ -208,9 +219,14 @@ class OfflineStaffService
 
         $lastEnd = $scheduleRows->max('end_at');
 
+        // courses (feature "courses"): today's class days, enrollments with fees
+        $courses = Features::enabled('courses') ? $this->coursePack($branchIds, $day, $students) : null;
+
         return [
             'date' => $day->toDateString(),
             'generated_at' => now()->toIso8601String(),
+            // printed on receipts made offline
+            'institute_name' => config('institution.name', config('app.name')),
             // the phone syncs whenever it is online, and at the latest here
             'sync_at' => $lastEnd,
             'rules' => [
@@ -230,6 +246,77 @@ class OfflineStaffService
             'grades' => Grade::query()->where('is_active', true)->orderByDesc('id')->get(['id', 'grade_name']),
             'admissions' => Admission::active()->forRegistration()->orderBy('name')->get(['id', 'name', 'amount']),
             'registration' => $this->registrationPack($branchIds),
+            // null: the institute has no courses
+            'courses' => $courses,
+        ];
+    }
+
+    /**
+     * Courses offline: the active courses (to enroll), today's class days
+     * with who is marked, and every active enrollment with its fees (the
+     * same shapes as the online /api/courses calls). The students of these
+     * enrollments are added to $students (codes and names only).
+     */
+    protected function coursePack(array $branchIds, Carbon $day, array &$students): array
+    {
+        $present = app(CourseApiPresenter::class);
+
+        $courses = Course::query()
+            ->with(['days.hall:id,hall_name', 'branch:id,name'])
+            ->whereIn('branch_id', $branchIds)
+            ->where('is_active', true)
+            ->whereDate('end_date', '>=', $day->toDateString())
+            ->orderBy('start_date')
+            ->get();
+
+        $enrollments = CourseEnrollment::query()
+            ->with(['course', 'installments', 'student:id,custom_id,temporary_qr_code,temporary_qr_code_expire_date,permanent_qr_active,initial_name,full_name,grade_id,is_active,student_disable', 'student.grade:id,grade_name'])
+            ->where('status', 'active')
+            ->whereIn('branch_id', $branchIds)
+            ->get();
+
+        $studentsPerCourse = $enrollments->countBy('course_id');
+
+        $sessions = CourseSession::query()
+            ->with(['course:id,name,code', 'hall:id,hall_name'])
+            ->withCount('attendances')
+            ->whereIn('branch_id', $branchIds)
+            ->whereDate('session_date', $day->toDateString())
+            ->where('status', '!=', 'cancelled')
+            ->orderBy('start_time')
+            ->get();
+
+        $marked = CourseAttendance::query()
+            ->whereIn('course_session_id', $sessions->pluck('id'))
+            ->get(['course_session_id', 'student_id'])
+            ->groupBy('course_session_id')
+            ->map(fn ($rows) => $rows->pluck('student_id')->map(fn ($id) => (int) $id)->values());
+
+        $enrollmentRows = [];
+        foreach ($enrollments as $enrollment) {
+            $student = $enrollment->student;
+            if (!$student || !$student->is_active || $student->student_disable) {
+                continue;
+            }
+
+            $students[$student->id] ??= $this->studentRow($student, $day);
+            $enrollmentRows[] = $present->enrollment($enrollment) + [
+                'student_id' => (int) $student->id,
+                'course_id' => (int) $enrollment->course_id,
+            ];
+        }
+
+        return [
+            'courses' => $courses->map(fn (Course $course) => $present->course($course) + [
+                'students_count' => (int) ($studentsPerCourse[$course->id] ?? 0),
+            ])->values(),
+            'sessions' => $sessions->map(fn (CourseSession $session) => $present->session($session) + [
+                'students_count' => (int) ($studentsPerCourse[$session->course_id] ?? 0),
+                // the day's own date: the phone may mark it all day (it is checked again on sync)
+                'can_mark' => in_array($session->status, ['scheduled', 'ongoing'], true),
+                'marked_student_ids' => $marked[$session->id] ?? [],
+            ])->values(),
+            'enrollments' => $enrollmentRows,
         ];
     }
 
@@ -400,6 +487,9 @@ class OfflineStaffService
                 'payment' => $this->syncPayment($item, $happenedAt),
                 'enrollment' => $this->syncEnrollment($item, $happenedAt),
                 'student' => $this->syncStudent($item, $happenedAt),
+                'course_attendance' => $this->syncCourseAttendance($item, $happenedAt),
+                'course_enrollment' => $this->syncCourseEnrollment($item, $happenedAt),
+                'course_payment' => $this->syncCoursePayment($item, $happenedAt),
             };
         } catch (WaitForEarlierItem $e) {
             // the student / class it belongs to has not reached the server yet
@@ -413,6 +503,9 @@ class OfflineStaffService
             $done = ['status' => $this->isConflict($e->getMessage()) ? 'conflict' : 'failed', 'message' => $e->getMessage()];
         } catch (\InvalidArgumentException $e) {
             $done = ['status' => 'failed', 'message' => $e->getMessage()];
+        } catch (ValidationException $e) {
+            // a rule of the online form (not a server problem): sending it again would not help
+            $done = ['status' => 'failed', 'message' => collect($e->errors())->flatten()->first() ?? 'Not valid.'];
         } catch (Throwable $e) {
             report($e);
 
@@ -434,6 +527,9 @@ class OfflineStaffService
                 'payment_id' => $done['payment_id'] ?? null,
                 'student_id' => $done['student_id'] ?? null,
                 'student_class_enrollment_id' => $done['enrollment_id'] ?? null,
+                'course_attendance_id' => $done['course_attendance_id'] ?? null,
+                'course_payment_id' => $done['course_payment_id'] ?? null,
+                'course_enrollment_id' => $done['course_enrollment_id'] ?? null,
             ]);
         } catch (QueryException $e) {
             // the same item sent twice at the same moment: the first one won
@@ -456,7 +552,7 @@ class OfflineStaffService
     /** Refused because of something saved meanwhile (not wrong data). */
     protected function isConflict(string $message): bool
     {
-        return (bool) preg_match('/already|taken|not available/i', $message);
+        return (bool) preg_match('/already|taken|not available|between 1 and the balance/i', $message);
     }
 
     /**
@@ -689,6 +785,125 @@ class OfflineStaffService
         return ['status' => 'synced', 'student_id' => $studentId, 'enrollment_id' => $enrollment->id, 'branch_id' => (int) $enrollment->branch_id];
     }
 
+    /* --------------------------------------------------------- courses */
+
+    /** A course class day marked on the phone (CourseAttendanceService, at the phone's time). */
+    protected function syncCourseAttendance(array $item, Carbon $at): array
+    {
+        $done = CourseAttendance::query()->where('local_uuid', $item['local_uuid'])->first();
+        if ($done) {
+            return ['status' => 'duplicate', 'message' => 'Already synced.', 'course_attendance_id' => $done->id, 'branch_id' => (int) $done->branch_id];
+        }
+
+        $student = Student::query()->find($this->studentIdOf($item));
+        $session = CourseSession::query()->find((int) ($item['course_session_id'] ?? 0));
+
+        if (!$student) {
+            throw new \InvalidArgumentException('Student not found.');
+        }
+        if (!$session || !$this->branchAccess->canAccessBranch((int) $session->branch_id)) {
+            throw new \InvalidArgumentException('Course class day not found.');
+        }
+
+        $result = $this->courseRule(fn () => app(CourseAttendanceService::class)->mark(
+            $session,
+            $student,
+            $item['mark_method'] ?? 'qr_mobile',
+            auth()->id(),
+            $at,
+            $item['local_uuid']
+        ));
+
+        $ids = ['student_id' => (int) $student->id, 'course_attendance_id' => $result['attendance']->id, 'branch_id' => (int) $session->branch_id];
+
+        return $result['already_marked']
+            ? ['status' => 'duplicate', 'message' => 'Attendance was already marked for this class day.'] + $ids
+            : ['status' => 'synced'] + $ids;
+    }
+
+    /** A student enrolled in a course on the phone (CourseEnrollmentService: the online rules). */
+    protected function syncCourseEnrollment(array $item, Carbon $at): array
+    {
+        $student = Student::query()->find($this->studentIdOf($item));
+        $course = Course::query()->find((int) ($item['course_id'] ?? 0));
+
+        if (!$student) {
+            throw new \InvalidArgumentException('Student not found.');
+        }
+        if (!$course || !$this->branchAccess->canAccessBranch((int) $course->branch_id)) {
+            throw new \InvalidArgumentException('Course not found.');
+        }
+
+        // enrolled meanwhile (the web / another phone / an online call whose answer was lost)
+        $existing = CourseEnrollment::query()
+            ->where('course_id', $course->id)
+            ->where('student_id', $student->id)
+            ->where('status', 'active')
+            ->first();
+        if ($existing) {
+            return ['status' => 'duplicate', 'message' => 'Already in this course.', 'student_id' => (int) $student->id, 'course_enrollment_id' => $existing->id, 'branch_id' => (int) $existing->branch_id];
+        }
+
+        $enrollment = $this->courseRule(fn () => app(CourseEnrollmentService::class)->enroll(
+            $course,
+            $student,
+            (string) ($item['payment_plan'] ?? ''),
+            auth()->id(),
+            trim('Offline (staff app). ' . ($item['note'] ?? '')),
+            isset($item['special_fee']) && $item['special_fee'] !== '' ? (float) $item['special_fee'] : null,
+            $item['special_fee_reason'] ?? null
+        ));
+
+        return ['status' => 'synced', 'student_id' => (int) $student->id, 'course_enrollment_id' => $enrollment->id, 'branch_id' => (int) $enrollment->branch_id];
+    }
+
+    /** A course payment taken on the phone: the time and receipt of the phone, the online rules (balance). */
+    protected function syncCoursePayment(array $item, Carbon $at): array
+    {
+        $done = CoursePayment::query()->where('local_uuid', $item['local_uuid'])->first();
+        if ($done) {
+            return ['status' => 'duplicate', 'message' => 'Already synced.', 'course_payment_id' => $done->id, 'branch_id' => (int) $done->branch_id];
+        }
+
+        $enrollmentId = !empty($item['course_enrollment_ref'])
+            ? $this->savedId($item['course_enrollment_ref'], 'course_enrollment', 'course_enrollment_id', 'The course enrollment')
+            : (int) ($item['course_enrollment_id'] ?? 0);
+
+        $enrollment = CourseEnrollment::query()->find($enrollmentId);
+        if (!$enrollment || !$this->branchAccess->canAccessBranch((int) $enrollment->branch_id)) {
+            throw new \InvalidArgumentException('Course enrollment not found.');
+        }
+
+        $payment = $this->courseRule(fn () => app(CoursePaymentService::class)->pay(
+            $enrollment,
+            (float) $item['amount'],
+            'cash',
+            $item['mark_method'] ?? 'qr_mobile',
+            auth()->id(),
+            trim('Offline (staff app). ' . ($item['note'] ?? '')),
+            ['paid_at' => $at, 'receipt_number' => $item['receipt_number'] ?? null, 'local_uuid' => $item['local_uuid']]
+        ));
+
+        return ['status' => 'synced', 'student_id' => (int) $enrollment->student_id, 'course_payment_id' => $payment->id, 'course_enrollment_id' => $enrollment->id, 'branch_id' => (int) $payment->branch_id];
+    }
+
+    /**
+     * A course rule refused it: paid / enrolled meanwhile -> conflict
+     * (RuntimeException), anything else -> failed.
+     */
+    protected function courseRule(callable $call): mixed
+    {
+        try {
+            return $call();
+        } catch (ValidationException $e) {
+            $message = collect($e->errors())->flatten()->first() ?? 'Not valid.';
+
+            throw $this->isConflict($message)
+                ? new \RuntimeException($message, 0, $e)
+                : new \InvalidArgumentException($message, 0, $e);
+        }
+    }
+
     /* --------------------------------------------------------- student */
 
     /**
@@ -776,7 +991,9 @@ class OfflineStaffService
 
     protected function result(OfflineSyncItem $row): array
     {
-        $payment = $row->payment_id ? Payment::withTrashed()->find($row->payment_id) : null;
+        $payment = $row->payment_id
+            ? Payment::withTrashed()->find($row->payment_id)
+            : ($row->course_payment_id ? CoursePayment::query()->find($row->course_payment_id) : null);
         $student = $row->type === 'student' && $row->student_id
             ? Student::query()->find($row->student_id, ['id', 'custom_id', 'temporary_qr_code'])
             : null;
@@ -785,11 +1002,14 @@ class OfflineStaffService
             'local_uuid' => $row->local_uuid,
             'status' => $row->status,
             'message' => $row->message,
+            // the REC number it got; the phone printed offline_receipt_number
             'receipt_number' => optional($payment)->receipt_number,
+            'offline_receipt_number' => optional($payment)->offline_receipt_number,
             // a student / class added offline: its server ids (photo upload, later items)
             'student_id' => $row->student_id,
             'custom_id' => optional($student)->custom_id,
             'enrollment_id' => $row->student_class_enrollment_id,
+            'course_enrollment_id' => $row->course_enrollment_id,
         ];
     }
 }
