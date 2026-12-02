@@ -406,6 +406,9 @@ class ReceiptService
 
             'receipt_no' => $receiptNo,
 
+            // staff app offline: the number printed on the phone (OF-...)
+            'offline_receipt_number' => $paymentData['offline_receipt_number'] ?? $payment->offline_receipt_number,
+
             /*
             | Extra fields for the web receipt (mobile ignores them).
             */

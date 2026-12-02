@@ -180,6 +180,6 @@ class PerDayPaymentTest extends TestCase
             'class_schedule_id' => $this->days['2026-12-01'],
         ]]])->assertOk()->assertJsonPath('results.0.status', 'synced');
 
-        $this->assertSame($this->days['2026-12-01'], (int) DB::table('payments')->where('receipt_number', 'OF-A3F2-0001')->value('class_schedule_id'));
+        $this->assertSame($this->days['2026-12-01'], (int) DB::table('payments')->where('offline_receipt_number', 'OF-A3F2-0001')->value('class_schedule_id'));
     }
 }

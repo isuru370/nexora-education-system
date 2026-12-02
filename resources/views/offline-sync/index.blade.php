@@ -78,7 +78,12 @@
                                 <td>{{ $className ?? '-' }}</td>
                                 <td>{{ isset($p['payment_month']) ? \Carbon\Carbon::parse($p['payment_month'] . '-01')->format('M Y') : '-' }}</td>
                                 <td class="rp-num">{{ isset($p['amount']) ? $money($p['amount']) : '-' }}</td>
-                                <td class="tw:whitespace-nowrap">{{ $p['receipt_number'] ?? $p['admission_receipt_number'] ?? optional($item->payment)->receipt_number ?? '-' }}</td>
+                                <td class="tw:whitespace-nowrap">
+                                    {{ optional($item->payment)->receipt_number ?? optional($item->coursePayment)->receipt_number ?? '-' }}
+                                    @if (!empty($p['receipt_number'] ?? $p['admission_receipt_number'] ?? null))
+                                        <div class="rp-muted tw:text-xs">{{ $p['receipt_number'] ?? $p['admission_receipt_number'] }}</div>
+                                    @endif
+                                </td>
                                 <td>
                                     {{ optional($item->user)->name ?? '-' }}
                                     <div class="rp-muted tw:text-xs">{{ $item->device_id }}</div>

@@ -23,7 +23,7 @@ class SyncOfflineRequest extends FormRequest
             'device_id' => ['required', 'string', 'max:64'],
             'items' => ['required', 'array', 'min:1', 'max:500'],
             'items.*.local_uuid' => ['required', 'uuid', 'distinct'],
-            'items.*.type' => ['required', 'in:attendance,payment,student,enrollment'],
+            'items.*.type' => ['required', 'in:attendance,payment,student,enrollment,course_attendance,course_payment,course_enrollment'],
             'items.*.happened_at' => ['required', 'date'],
             'items.*.student_id' => ['nullable', 'integer'],
             'items.*.student_ref' => ['nullable', 'uuid'],
@@ -33,7 +33,7 @@ class SyncOfflineRequest extends FormRequest
             // attendance
             'items.*.schedule_id' => ['required_if:items.*.type,attendance', 'nullable', 'integer'],
             // payment
-            'items.*.amount' => ['required_if:items.*.type,payment', 'nullable', 'numeric', 'gt:0'],
+            'items.*.amount' => ['required_if:items.*.type,payment,course_payment', 'nullable', 'numeric', 'gt:0'],
             'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
             'items.*.payment_month' => ['required_if:items.*.type,payment', 'nullable', 'date_format:Y-m'],
             'items.*.fee_option_id' => ['nullable', 'integer'],
@@ -49,6 +49,14 @@ class SyncOfflineRequest extends FormRequest
             // student: the registration form (checked with the same rules as online)
             'items.*.student' => ['required_if:items.*.type,student', 'nullable', 'array'],
             'items.*.admission_receipt_number' => ['nullable', 'string', 'max:50'],
+            // courses (feature "courses")
+            'items.*.course_session_id' => ['required_if:items.*.type,course_attendance', 'nullable', 'integer'],
+            'items.*.course_id' => ['required_if:items.*.type,course_enrollment', 'nullable', 'integer'],
+            'items.*.payment_plan' => ['required_if:items.*.type,course_enrollment', 'nullable', 'in:full,installment'],
+            'items.*.special_fee' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'items.*.special_fee_reason' => ['nullable', 'string', 'max:255'],
+            'items.*.course_enrollment_id' => ['nullable', 'integer'],
+            'items.*.course_enrollment_ref' => ['nullable', 'uuid'],
         ];
     }
 
@@ -58,7 +66,7 @@ class SyncOfflineRequest extends FormRequest
             foreach ((array) $this->input('items', []) as $i => $item) {
                 $type = $item['type'] ?? null;
 
-                if (in_array($type, ['attendance', 'payment', 'enrollment'], true)
+                if (in_array($type, ['attendance', 'payment', 'enrollment', 'course_attendance', 'course_enrollment'], true)
                     && empty($item['student_id']) && empty($item['student_ref'])) {
                     $validator->errors()->add("items.$i.student_id", 'The student is required.');
                 }
@@ -66,6 +74,10 @@ class SyncOfflineRequest extends FormRequest
                 if (in_array($type, ['attendance', 'payment'], true)
                     && empty($item['enrollment_id']) && empty($item['enrollment_ref'])) {
                     $validator->errors()->add("items.$i.enrollment_id", 'The class enrollment is required.');
+                }
+
+                if ($type === 'course_payment' && empty($item['course_enrollment_id']) && empty($item['course_enrollment_ref'])) {
+                    $validator->errors()->add("items.$i.course_enrollment_id", 'The course enrollment is required.');
                 }
             }
         });

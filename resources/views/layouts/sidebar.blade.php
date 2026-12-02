@@ -72,7 +72,7 @@
             $canOrganizerPayments = $isBranchAdmin;
             $canExtraIncomes = $isBranchAdmin;
             $canInstituteExpenses = $isBranchAdmin;
-            $canInstituteIncome = $isAdmin;
+            $canInstituteIncome = $isBranchAdmin;
             $canReceipts = $isUser;
 
             $canDailyReport = $isUser;

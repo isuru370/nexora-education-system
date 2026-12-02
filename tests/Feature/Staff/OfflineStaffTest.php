@@ -106,7 +106,9 @@ class OfflineStaffTest extends TestCase
 
         $payment = DB::table('payments')->where('local_uuid', $items[1]['local_uuid'])->first();
         $this->assertSame('2026-10-13 15:06:00', Carbon::parse($payment->paid_at)->format('Y-m-d H:i:s'));
-        $this->assertSame('OF-A3F2-0001', $payment->receipt_number);
+        // a normal receipt number; the phone's printed number is the offline receipt
+        $this->assertSame('OF-A3F2-0001', $payment->offline_receipt_number);
+        $this->assertMatchesRegularExpression('/^REC-\d{6}$/', $payment->receipt_number);
         // the teacher salary is made from this date, not the sync time
         $this->assertSame('2026-10-13 15:06:00', Carbon::parse(DB::table('payment_split_snapshots')->where('payment_id', $payment->id)->value('payment_date'))->format('Y-m-d H:i:s'));
 
