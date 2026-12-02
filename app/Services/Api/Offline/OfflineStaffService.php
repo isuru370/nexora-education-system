@@ -225,6 +225,8 @@ class OfflineStaffService
         return [
             'date' => $day->toDateString(),
             'generated_at' => now()->toIso8601String(),
+            // printed on receipts made offline
+            'institute_name' => config('institution.name', config('app.name')),
             // the phone syncs whenever it is online, and at the latest here
             'sync_at' => $lastEnd,
             'rules' => [
