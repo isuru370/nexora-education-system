@@ -201,11 +201,11 @@
                                         <div class="class-badge">
                                             <span class="ui-badge bs-bg-primary tw:bg-bs-primary! tw:[background-image:linear-gradient(180deg,_rgba(255,255,255,0.15),_rgba(255,255,255,0))]! tw:px-4! tw:py-2! tw:rounded-bs-pill!">
                                                 <i class="bi bi-bookmark-fill tw:mr-1!"></i>
-                                                {{ $enrollment->studentClass->class_name }}
+                                                {{ $enrollment->studentClass->class_name ?? 'N/A' }}
                                             </span>
-                                            @if($enrollment->category)
+                                            @if($enrollment->classCategoryFee?->category)
                                                 <span class="ui-badge tw:bg-bs-secondary! tw:[background-image:linear-gradient(180deg,_rgba(255,255,255,0.15),_rgba(255,255,255,0))]! tw:px-4! tw:py-2! tw:rounded-bs-pill! tw:ml-1!">
-                                                    {{ $enrollment->category->category_name }}
+                                                    {{ $enrollment->classCategoryFee->category->category_name }}
                                                 </span>
                                             @endif
                                         </div>
@@ -391,8 +391,8 @@
                                                 <tr>
                                                     <td>{{ $enrollment->studentClass->class_name ?? 'N/A' }}</td>
                                                     <td>
-                                                        @if($enrollment->category)
-                                                            <span class="ui-badge tw:bg-bs-secondary!">{{ $enrollment->category->category_name }}</span>
+                                                        @if($enrollment->classCategoryFee?->category)
+                                                            <span class="ui-badge tw:bg-bs-secondary!">{{ $enrollment->classCategoryFee->category->category_name }}</span>
                                                         @else
                                                             <span class="tw:text-bs-secondary-color!">-</span>
                                                         @endif

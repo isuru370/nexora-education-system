@@ -127,7 +127,22 @@ class CardModeTest extends TestCase
     /* Web: who can do what                                               */
     /* ------------------------------------------------------------------ */
 
-    public function test_card_routes_use_the_card_roles(): void
+    public function test_an_assigned_card_page_shows_the_students_classes_and_categories(): void
+    {
+        $card = DB::table('student_cards')->insertGetId([
+            'branch_id' => $this->inst['b1'], 'student_id' => $this->inst['s1'], 'card_sequence' => 1,
+            'global_qr_sequence' => 9001, 'card_number' => 'C-0001', 'qr_code' => 'QRTEST0001',
+            'status' => 'assigned', 'is_current' => 1, 'issued_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // the category comes through the class fee (there is no enrollment->category)
+        $this->actingAs($this->inst['admin'])->get(route('student-cards.show', $card))
+            ->assertOk()
+            ->assertSee('Maths 10')
+            ->assertSee('Theory');
+    }
+
+        public function test_card_routes_use_the_card_roles(): void
     {
         $expect = [
             'student-cards.index' => CardAccess::VIEW_ROLES,
