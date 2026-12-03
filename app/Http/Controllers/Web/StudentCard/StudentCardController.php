@@ -144,7 +144,7 @@ class StudentCardController extends Controller
             'student.grade',
             'student.branch',
             'student.enrollments.studentClass',
-            'student.enrollments.category',
+            'student.enrollments.classCategoryFee.category',
             'branch',
         ])->findOrFail($id);
 
