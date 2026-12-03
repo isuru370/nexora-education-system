@@ -209,10 +209,17 @@ class PaymentReminderService
         $attendance = $this->attendanceCounts($class->id, $category->id, $enrollments->pluck('id'), $monthStart, $monthEnd);
 
         return $enrollments
-            ->map(function (StudentClassEnrollment $enrollment) use ($attendance) {
+            ->map(function (StudentClassEnrollment $enrollment) use ($attendance, $monthStart) {
                 $student = $enrollment->student;
                 $option = $enrollment->classCategoryFeeOption;
                 $fee = round((float) $enrollment->final_fee, 2);
+                // per class day: one day's fee x the days to pay this month
+                $perDay = \App\Support\PerDayFee::isPerDay($enrollment)
+                    ? \App\Support\PerDayFee::month($enrollment, $monthStart)
+                    : null;
+                if ($perDay) {
+                    $fee = $perDay['payable'];
+                }
                 $paid = round((float) $enrollment->payments->sum('amount'), 2);
                 $discount = round((float) $enrollment->payments->sum('discount_amount'), 2);
                 $days = (int) $attendance->get($enrollment->id, 0);
@@ -223,7 +230,9 @@ class PaymentReminderService
                     $status = self::STATUS_PAID;   // paid (a discount covers the rest)
                 } elseif ($paid >= $fee) {
                     $status = self::STATUS_PAID;
-                } elseif (PaymentRules::noAttendance() && $days === 0) {
+                } elseif ($perDay && $perDay['to_pay'] === 0) {
+                    $status = self::STATUS_NO_ATTENDANCE;   // no class day to pay
+                } elseif (!$perDay && PaymentRules::noAttendance() && $days === 0) {
                     $status = self::STATUS_NO_ATTENDANCE;
                 } else {
                     $status = self::STATUS_UNPAID;

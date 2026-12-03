@@ -157,19 +157,19 @@ class CardDesignerController extends Controller
 
         if ($type === CardDesign::STOCK) {
             // a real card number of this branch, so the size looks right
-            $code = StudentCard::query()->where('branch_id', $branchId)->orderBy('id')->value('qr_code') ?: 'SA11045';
+            $code = StudentCard::query()->where('branch_id', $branchId)->orderBy('id')->value('qr_code') ?: \App\Support\StudentIdFormat::example(null, '11');
 
             return ['code' => $code, 'qr' => $code];
         }
 
         return [
-            'student_id' => 'SA26001',
+            'student_id' => \App\Support\StudentIdFormat::example(null, '26'),
             'name' => 'K.M.S.PERERA',
             'branch' => optional(Branch::query()->orderBy('id')->first())->name ?? 'Main Branch',
             'address' => 'No. 12, Temple Road, Colombo',
             'grade' => 'Grade 10',
             'mobile' => '0771234567',
-            'qr' => 'SA26001',
+            'qr' => \App\Support\StudentIdFormat::example(null, '26'),
             'photo' => null,
         ];
     }

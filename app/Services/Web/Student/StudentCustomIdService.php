@@ -5,6 +5,7 @@ namespace App\Services\Web\Student;
 use App\Models\Grade;
 use App\Models\Student;
 use App\Models\StudentPortalLogin;
+use App\Support\StudentIdFormat;
 use Illuminate\Support\Facades\DB;
 
 class StudentCustomIdService
@@ -22,6 +23,9 @@ class StudentCustomIdService
 
             $gradeName = trim($grade->grade_name);
 
+            // this institute's letters (Nexora Admin > Student ID), "SA" by default
+            $prefix = StudentIdFormat::prefix();
+
             $gradeCode = $this->extractGradeCode(
                 $gradeName,
                 $gradeId
@@ -34,7 +38,7 @@ class StudentCustomIdService
                 ->where(
                     'custom_id',
                     'like',
-                    'SA' . $gradeCode . '%'
+                    $prefix . $gradeCode . '%'
                 )
                 ->lockForUpdate()
                 ->orderByDesc('id')
@@ -45,7 +49,7 @@ class StudentCustomIdService
             if (
                 $lastStudent &&
                 preg_match(
-                    '/^SA' . preg_quote($gradeCode, '/') . '(\d+)$/',
+                    '/^' . preg_quote($prefix . $gradeCode, '/') . '(\d+)$/',
                     $lastStudent->custom_id,
                     $matches
                 )
@@ -56,7 +60,7 @@ class StudentCustomIdService
             do {
                 $lastNumber++;
 
-                $customId = 'SA'
+                $customId = $prefix
                     . $gradeCode
                     . str_pad(
                         $lastNumber,

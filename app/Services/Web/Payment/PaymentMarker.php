@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\StudentClassEnrollment;
 use App\Services\Web\Receipt\ReceiptNumberService;
 use App\Support\HallFee;
+use App\Support\PerDayFee;
 use App\Support\PaymentRules;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -68,6 +69,16 @@ class PaymentMarker
             throw new \InvalidArgumentException('Invalid payment month.');
         }
 
+        // 5b. Per class day (Payment Rules + the class's payment type): the
+        //     class day this payment is for - in this month, to pay, not paid
+        $perDay = PerDayFee::isPerDay($enrollment);
+        $scheduleId = null;
+        if ($perDay) {
+            $day = PerDayFee::payableDays($enrollment, $paymentMonth, array_filter([(int) ($data['class_schedule_id'] ?? 0)]))[0];
+            $scheduleId = $day['schedule_id'];
+            $data['note'] = trim(($data['note'] ?? '') . ' [Class day ' . $day['label'] . ']');
+        }
+
         // 6. Amount
         $amount = isset($data['amount']) ? (float) $data['amount'] : 0;
         if ($amount <= 0) {
@@ -82,6 +93,19 @@ class PaymentMarker
 
         // 8-10. Gross fee (class fee + hall fee)
         $grossFee = $this->grossFee($enrollment);
+
+        // Multi-class discount: set by PaymentService::bulkPay (never by the
+        // cashier), off the class fee only
+        // (not for a class paid per day)
+        $multiClassDiscount = $perDay ? 0.0 : round(min(
+            max((float) ($data['multi_class_discount'] ?? 0), 0),
+            max((float) $enrollment->final_fee, 0)
+        ), 2);
+        if ($multiClassDiscount > 0) {
+            $discountAmount += $multiClassDiscount;
+            $data['note'] = trim(($data['note'] ?? '') . ' [Multi-class discount Rs. '
+                . number_format($multiClassDiscount, 2) . ']');
+        }
 
         // 11. Discount validation
         if ($discountAmount > $grossFee) {
@@ -98,15 +122,8 @@ class PaymentMarker
         $option = $this->chosenFeeOption($enrollment, $data['fee_option_id'] ?? null);
         $optionFee = $option ? round((float) $option->fee + $this->hallFee($enrollment), 2) : null;
 
-        // 12b. Not more than the fee: a typing mistake (20000 for 2000) would be
-        //      saved and split, and the teacher would get the extra share
-        $maximum = max($payableAmount, $optionFee ?? 0);
-        if ($amount > $maximum + 0.009) {
-            throw new \InvalidArgumentException(sprintf(
-                'Payment amount cannot be more than Rs. %.2f for this month.',
-                $maximum
-            ));
-        }
+        // No upper limit: more than the fee is saved as it is (the cashiers
+        // check the day's payments and delete a wrong one).
 
         // 13. Payment amount validation
         //     Payment Rules (per institute, off by default) may allow less:
@@ -151,6 +168,8 @@ class PaymentMarker
                 ->select('id'))
             ->whereDate('payment_month', $paymentMonth)
             ->where('status', 'completed')
+            // a class paid per day: each day is checked above (5b)
+            ->when($perDay, fn ($query) => $query->whereRaw('1 = 0'), fn ($query) => $query->whereNull('class_schedule_id'))
             ->exists();
 
         if ($alreadyPaid) {
@@ -169,7 +188,10 @@ class PaymentMarker
             }
         }
 
-        // 16. Receipt number
+        // 16. Receipt number: always the next REC number. Offline staff app:
+        //     the number printed on the phone's receipt (e.g. OF-A3F2-0007)
+        //     is kept as the offline receipt, so it can be found later.
+        $offlineReceipt = isset($data['receipt_number']) ? mb_substr(trim((string) $data['receipt_number']), 0, 50) : '';
         $receiptNumber = $this->receiptNumberService->generate();
 
         // 17. Create payment
@@ -182,12 +204,17 @@ class PaymentMarker
                 'mark_method' => $markMethod,
                 'amount' => round($amount, 2),
                 'discount_amount' => round($discountAmount, 2),
+                'multi_class_discount' => $multiClassDiscount,
                 'paid_at' => $paidAt,
                 'payment_month' => $paymentMonth,
+                'class_schedule_id' => $scheduleId,
+                'payment_slot' => $scheduleId ?? 0,
                 'payment_method' => $paymentMethod,
                 'status' => 'completed',
                 'receipt_number' => $receiptNumber,
+                'offline_receipt_number' => $offlineReceipt !== '' ? $offlineReceipt : null,
                 'reference_number' => $data['reference_number'] ?? null,
+                'local_uuid' => $data['local_uuid'] ?? null,
                 'is_synced' => true,
                 'note' => $data['note'] ?? null,
             ]);

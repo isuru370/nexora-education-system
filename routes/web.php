@@ -2590,6 +2590,19 @@ Route::prefix('payments')
 |
 */
 
+Route::prefix('offline-sync')
+    ->name('offline-sync.')
+    ->controller(\App\Http\Controllers\Web\OfflineSync\OfflineSyncController::class)
+    ->middleware([
+        'auth',
+        'user.active',
+        'role:ADMIN,BRANCH_ADMIN',
+    ])
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/{item}/reviewed', 'reviewed')->name('reviewed');
+    });
+
 Route::prefix('receipts')
     ->name('receipts.')
     ->controller(ReceiptController::class)
@@ -2939,7 +2952,8 @@ Route::prefix('reports')
         Route::controller(InstituteIncomeReportController::class)
             ->prefix('institute-income')
             ->name('institute-income.')
-            ->middleware('role:ADMIN')
+            // branch admins see their own branches (PaymentReportQuery::filter)
+            ->middleware('role:ADMIN,BRANCH_ADMIN')
             ->group(function () {
                 // Dashboard chart (JSON)
                 Route::get('/yearly', 'yearly')->name('yearly');
@@ -3069,6 +3083,21 @@ Route::prefix('payment-rules')
     ->name('payment-rules.')
     ->middleware(['auth', 'user.active', 'role:SUPER_ADMIN'])
     ->controller(PaymentRulesController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'update')->name('update');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Student ID (Super Admin): the letters at the start of a new student's ID.
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('student-id-format')
+    ->name('student-id-format.')
+    ->middleware(['auth', 'user.active', 'role:SUPER_ADMIN'])
+    ->controller(\App\Http\Controllers\Web\StudentIdSettings\StudentIdSettingsController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
         Route::put('/', 'update')->name('update');

@@ -14,6 +14,7 @@ class CourseAttendance extends Model
         'branch_id',
         'attended_at',
         'mark_method',
+        'local_uuid',
         'marked_by',
     ];
 
