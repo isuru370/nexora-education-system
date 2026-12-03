@@ -360,6 +360,9 @@
   .tw\:mt-2\! {
     margin-top: calc(var(--tw-spacing) * 2) !important;
   }
+  .tw\:mt-3\! {
+    margin-top: calc(var(--tw-spacing) * 3) !important;
+  }
   .tw\:mt-4 {
     margin-top: calc(var(--tw-spacing) * 4);
   }

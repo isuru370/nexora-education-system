@@ -3090,6 +3090,21 @@ Route::prefix('payment-rules')
 
 /*
 |--------------------------------------------------------------------------
+| Student ID (Super Admin): the letters at the start of a new student's ID.
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('student-id-format')
+    ->name('student-id-format.')
+    ->middleware(['auth', 'user.active', 'role:SUPER_ADMIN'])
+    ->controller(\App\Http\Controllers\Web\StudentIdSettings\StudentIdSettingsController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'update')->name('update');
+    });
+
+/*
+|--------------------------------------------------------------------------
 | Card Designer (Super Admin): ID card layouts of this institute.
 | Temporary mode: student card + temporary card. Permanent mode: the
 | pre-printed card stock, one design per branch (php artisan nexora:card-mode).
