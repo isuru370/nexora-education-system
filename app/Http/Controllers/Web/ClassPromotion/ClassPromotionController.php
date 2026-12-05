@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * "Promote Class" page (admin only): pick a class, fill the new class
+ * "Promote Class" page (Admin; Branch Admin for their branches): pick a class, fill the new class
  * (name, grade, teacher, start date, students, schedule), history, undo.
  */
 class ClassPromotionController extends Controller
@@ -28,7 +28,9 @@ class ClassPromotionController extends Controller
 
         return view('class-promotions.index', [
             'classes' => $this->service->classes(),
-            'history' => ClassPromotion::with(['promotedBy:id,name', 'undoneBy:id,name'])->latest('id')->paginate(20),
+            'history' => ClassPromotion::with(['promotedBy:id,name', 'undoneBy:id,name'])
+                ->whereIn('from_class_id', \Illuminate\Support\Facades\DB::table('student_classes')->whereIn('branch_id', $this->service->branchIds())->select('id'))
+                ->latest('id')->paginate(20),
         ]);
     }
 
@@ -95,6 +97,7 @@ class ClassPromotionController extends Controller
 
     public function show(ClassPromotion $promotion): View
     {
+        abort_unless($this->service->canSee($promotion), 403);
         $promotion->load(['promotedBy:id,name', 'undoneBy:id,name']);
 
         return view('class-promotions.show', [
@@ -105,6 +108,7 @@ class ClassPromotionController extends Controller
 
     public function undo(ClassPromotion $promotion): RedirectResponse
     {
+        abort_unless($this->service->canSee($promotion), 403);
         try {
             $this->service->undo($promotion, auth()->id());
         } catch (ValidationException $e) {
