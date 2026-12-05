@@ -126,6 +126,7 @@ class PromoteClassTest extends TestCase
 
         $this->assertSame(ClassPromotion::DONE, $p->fresh()->status);
         $this->assertFalse((bool) DB::table('student_classes')->where('id', $i['c1'])->value('is_active'));
+        $this->assertFalse((bool) DB::table('student_classes')->where('id', $i['c1'])->value('is_ongoing'));
         $this->assertFalse((bool) DB::table('student_class_enrollments')->where('id', $i['e1'])->value('is_active'));
         $this->assertFalse((bool) DB::table('student_class_enrollments')->where('id', $i['e2'])->value('is_active'));
         $this->assertSame($this->grade11, (int) DB::table('students')->where('id', $i['s1'])->value('grade_id'));
@@ -151,6 +152,8 @@ class PromoteClassTest extends TestCase
 
         $this->assertSame(ClassPromotion::DONE, ClassPromotion::value('status'));
         $this->assertFalse((bool) DB::table('student_classes')->where('id', $i['c1'])->value('is_active'));
+        // not "ongoing" either: off the Class Schedule, today's classes and the apps
+        $this->assertFalse((bool) DB::table('student_classes')->where('id', $i['c1'])->value('is_ongoing'));
         $this->assertSame('cancelled', DB::table('class_schedules')->where('id', $i['schedule'])->value('status'));
         $this->assertSame('2026-09-30', substr(DB::table('class_schedule_patterns')->where('student_class_id', $i['c1'])->value('end_date'), 0, 10));
         $this->assertSame(2, DB::table('students')->where('grade_id', $this->grade11)->count());
@@ -160,8 +163,11 @@ class PromoteClassTest extends TestCase
     {
         $i = $this->inst;
 
+        DB::table('student_classes')->where('id', $i['c1'])->update(['is_ongoing' => true]);
+
         $this->promote('2026-10-01', [$i['s1'], $i['s2']]);
         $p = ClassPromotion::first();
+        $this->assertFalse((bool) DB::table('student_classes')->where('id', $i['c1'])->value('is_ongoing'));
         $new = $this->newClassId();
 
         // a payment on the new class blocks undo
@@ -181,6 +187,7 @@ class PromoteClassTest extends TestCase
         $this->assertSame(ClassPromotion::UNDONE, $p->fresh()->status);
         $this->assertNotNull(DB::table('student_classes')->where('id', $new)->value('deleted_at'));
         $this->assertTrue((bool) DB::table('student_classes')->where('id', $i['c1'])->value('is_active'));
+        $this->assertTrue((bool) DB::table('student_classes')->where('id', $i['c1'])->value('is_ongoing'));
         $e1 = DB::table('student_class_enrollments')->find($i['e1']);
         $this->assertTrue((bool) $e1->is_active);
         $this->assertNull($e1->left_at);
@@ -191,6 +198,58 @@ class PromoteClassTest extends TestCase
         // the old class can be promoted again
         $this->promote('2026-10-01', [$i['s1']])->assertSessionHasNoErrors();
         $this->assertSame(2, ClassPromotion::count());
+    }
+
+    private function paymentRows()
+    {
+        $json = $this->postJson('/new-payment/read', ['code' => 'S1'])->assertOk()->json();
+
+        return collect(data_get($json, 'data.classes') ?? data_get($json, 'classes') ?? []);
+    }
+
+    public function test_old_class_months_before_the_promotion_can_still_be_paid(): void
+    {
+        $i = $this->inst;
+        Carbon::setTestNow('2026-12-05 10:00:00');
+        DB::table('payments')->where('student_class_enrollment_id', $i['e1'])->delete();
+
+        $this->promote('2026-12-05', [$i['s1']]);
+        $this->assertFalse((bool) DB::table('student_class_enrollments')->where('id', $i['e1'])->value('is_active'));
+        $newEnrollment = (int) DB::table('student_class_enrollments')->where('student_class_id', $this->newClassId())
+            ->where('student_id', $i['s1'])->value('id');
+
+        $this->actingAs($i['cashier']);
+
+        // the payment screen shows the old class too, for months before Dec 2026
+        $old = $this->paymentRows()->firstWhere('enrollment_id', $i['e1']);
+        $this->assertNotNull($old);
+        $this->assertTrue($old['previous_class']);
+        $this->assertSame('2026-12', $old['pay_before_month']);
+        $this->assertFalse($this->paymentRows()->firstWhere('enrollment_id', $newEnrollment)['previous_class']);
+
+        $pay = fn (string $month) => $this->postJson('/new-payment/pay', [
+            'code' => 'S1', 'enrollment_id' => $i['e1'], 'amount' => 2000, 'discount_amount' => 0,
+            'payment_month' => $month, 'payment_method' => 'cash', 'mark_method' => 'manual_web',
+        ]);
+
+        // any old month (no limit): March and November
+        $pay('2026-03')->assertSuccessful();
+        $pay('2026-11')->assertSuccessful();
+        $this->assertSame(2, DB::table('payments')->where('student_class_enrollment_id', $i['e1'])->count());
+
+        // December and later go to the new class
+        $this->assertGreaterThanOrEqual(400, $pay('2026-12')->status());
+        $this->assertGreaterThanOrEqual(400, $pay('2027-01')->status());
+        $this->assertSame(2, DB::table('payments')->where('student_class_enrollment_id', $i['e1'])->count());
+
+        // nothing paid in the new class yet: its last payment is the old class's
+        $new = $this->paymentRows()->firstWhere('enrollment_id', $newEnrollment);
+        $this->assertSame('2026-11-01', $new['last_payment']['payment_month']);
+        $this->assertSame('Maths 10 CMB', $new['last_payment']['previous_class']);
+
+        // an enrollment simply made inactive (class not promoted) stays closed
+        DB::table('student_class_enrollments')->where('id', $i['e3'])->update(['is_active' => false]);
+        $this->assertNull(\App\Support\PromotedEnrollments::payableBefore(\App\Models\StudentClassEnrollment::findOrFail($i['e3'])));
     }
 
     public function test_no_student_ticked_is_refused(): void

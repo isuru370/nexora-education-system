@@ -591,7 +591,8 @@
                 }
 
                 setText('paymentAmount', 'Rs. ' + formatAmount(payment.amount));
-                setText('paymentMonth', payment.payment_month);
+                setText('paymentMonth', payment.payment_month
+                    + (payment.previous_class ? ' (previous class: ' + payment.previous_class + ')' : ''));
                 setText('paymentMethod', payment.payment_method);
                 setText('paymentReceipt', payment.receipt_number);
                 setText('paymentPaidAt', payment.paid_at);
