@@ -44,7 +44,9 @@ class PaymentHistoryController extends Controller
         $status = $this->historyService->statusOf($validated['status'] ?? null);
         $query = $this->historyService->query($filter, $search, $status);
 
-        $payments = $query->paginate(self::PER_PAGE)
+        // a copy: paginate() sets the page's offset on the query, and the
+        // totals below are of the whole list
+        $payments = (clone $query)->paginate(self::PER_PAGE)
             ->appends($filter->toQuery() + array_filter(['search' => $search, 'status' => $status]));
 
         $payments->setCollection($payments->getCollection()->map(fn ($payment) => $this->historyService->row($payment)));
