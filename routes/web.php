@@ -2259,6 +2259,14 @@ Route::prefix('class-schedules')
                 ->name('categorySchedules');
         });
 
+        // A new timetable (day / time / hall) for a branch from a date
+        Route::middleware(['user.active', 'role:ADMIN,BRANCH_ADMIN'])
+            ->controller(\App\Http\Controllers\Web\ClassSchedule\TimetableChangeController::class)
+            ->group(function () {
+                Route::get('/timetable', 'index')->name('timetable');
+                Route::post('/timetable', 'store')->name('timetable.store');
+            });
+
         // Changing schedules: staff only (same as the staff API)
         Route::middleware('role:ADMIN,BRANCH_ADMIN,USER')->group(function () {
             Route::get('/create', 'create')->name('create');

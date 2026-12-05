@@ -4907,6 +4907,9 @@ body {
 .tw\:items-center\! {
   align-items: center !important;
 }
+.tw\:items-end {
+  align-items: flex-end;
+}
 .tw\:items-end\! {
   align-items: flex-end !important;
 }
