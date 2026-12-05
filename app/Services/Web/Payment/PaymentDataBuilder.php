@@ -168,6 +168,8 @@ class PaymentDataBuilder
         |--------------------------------------------------------------------------
         */
 
+        $payBefore = \App\Support\PromotedEnrollments::payableBefore($enrollment);
+
         $feeOptionData = null;
 
         if ($feeOption) {
@@ -206,7 +208,13 @@ class PaymentDataBuilder
             |--------------------------------------------------------------------------
             */
 
-            'class_name' => $className,
+            'class_name' => $payBefore
+                ? $className . ' (previous class: months before ' . $payBefore->format('M Y') . ')'
+                : $className,
+
+            // a promoted class's old place: only months before pay_before_month
+            'previous_class' => $payBefore !== null,
+            'pay_before_month' => $payBefore?->format('Y-m'),
 
             'subject' => $subjectName,
 
@@ -724,7 +732,24 @@ class PaymentDataBuilder
             ->first();
 
         if (!$payment) {
-            return null;
+            // promoted to this class: the old class's last payment
+            $previous = \App\Support\PromotedEnrollments::previousLastPayment($enrollment);
+            if (!$previous) {
+                return null;
+            }
+            $month = $previous->payment_month ? \Illuminate\Support\Carbon::parse($previous->payment_month) : null;
+
+            return [
+                'id' => $previous->id,
+                'receipt_number' => $previous->receipt_number,
+                'offline_receipt_number' => $previous->offline_receipt_number ?? null,
+                'amount' => (float) $previous->amount,
+                'payment_month' => $month?->format('Y-m-d'),
+                'payment_month_name' => $month ? $month->format('F Y') . ' (previous class: ' . $previous->class_name . ')' : null,
+                'paid_at' => $previous->paid_at ? \Illuminate\Support\Carbon::parse($previous->paid_at)->format('Y-m-d H:i:s') : null,
+                'payment_method' => $previous->payment_method,
+                'previous_class' => $previous->class_name,
+            ];
         }
 
         return [
