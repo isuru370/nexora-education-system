@@ -127,6 +127,20 @@ class CourseSessionService
     }
 
     /** First attendance of the day. */
+    /** Reason of a day closed by closeFinished() (not by a person). */
+    public const NO_ATTENDANCE = 'No attendance was marked.';
+
+    /**
+     * Attendance marked offline reached the server after the day was closed
+     * with nobody marked: the day was held after all.
+     */
+    public function reopenHeld(CourseSession $session): void
+    {
+        if ($session->status === 'cancelled' && $session->cancelled_by === null && $session->cancel_reason === self::NO_ATTENDANCE) {
+            $session->update(['status' => 'completed', 'cancel_reason' => null, 'cancelled_at' => null]);
+        }
+    }
+
     public function start(CourseSession $session): void
     {
         if ($session->status === 'scheduled') {
@@ -159,7 +173,7 @@ class CourseSessionService
             ->where($finished)
             ->update([
                 'status' => 'cancelled',
-                'cancel_reason' => 'No attendance was marked.',
+                'cancel_reason' => self::NO_ATTENDANCE,
                 'cancelled_at' => $now,
                 'updated_at' => $now,
             ]);

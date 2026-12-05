@@ -200,6 +200,15 @@ class PaymentDataBuilder
 
             'enrollment_id' => $enrollment->id,
 
+            'branch_id' => (int) $enrollment->branch_id,
+
+            // monthly | per_day (per class day: the fee is one day's)
+            'payment_type' => \App\Support\PerDayFee::isPerDay($enrollment) ? 'per_day' : 'monthly',
+
+            // a class + category, counted once for the multi-class discount
+            'class_id' => (int) $enrollment->student_class_id,
+            'class_category_fee_id' => (int) $enrollment->class_category_fee_id,
+
             'is_free_card' => (bool) $enrollment->is_free_card,
 
             /*
@@ -602,6 +611,8 @@ class PaymentDataBuilder
             'payment_id' => $payment->id,
 
             'receipt_number' => $payment->receipt_number,
+            // printed on the staff app when it was taken offline (OF-...)
+            'offline_receipt_number' => $payment->offline_receipt_number,
 
             'payment_month' => $paymentMonth,
 
@@ -664,6 +675,15 @@ class PaymentDataBuilder
 
                 'discount_amount' =>
                     (float) $payment->discount_amount,
+
+                // part of the discount: several classes paid at once
+                'multi_class_discount' =>
+                    (float) ($payment->multi_class_discount ?? 0),
+
+                // per class day: the day paid (e.g. "Fri, 5 Dec")
+                'class_day' => $payment->class_schedule_id && $payment->classSchedule
+                    ? \Illuminate\Support\Carbon::parse($payment->classSchedule->class_date)->format('D, j M')
+                    : null,
 
                 'paid_amount' => $paidAmount,
 
@@ -756,6 +776,8 @@ class PaymentDataBuilder
             'id' => $payment->id,
 
             'receipt_number' => $payment->receipt_number,
+            // printed on the staff app when it was taken offline (OF-...)
+            'offline_receipt_number' => $payment->offline_receipt_number,
 
             'amount' => (float) $payment->amount,
 

@@ -115,6 +115,7 @@ class ReceiptListService
                 'student_id',
                 'student_class_enrollment_id',
                 'receipt_number',
+                'offline_receipt_number',
                 'amount',
                 'payment_month',
                 'paid_at',
@@ -134,6 +135,7 @@ class ReceiptListService
             return $this->row([
                 'id' => $item->id,
                 'receipt_number' => $item->receipt_number,
+                'offline_receipt_number' => $item->offline_receipt_number,
                 'type' => self::TYPE_STUDENT,
                 'student_id' => $this->studentCode($item->student),
                 'student_name' => optional($item->student)->initial_name ?? 'N/A',
@@ -249,6 +251,7 @@ class ReceiptListService
                 'branch_id',
                 'student_id',
                 'receipt_number',
+                'offline_receipt_number',
                 'amount',
                 'paid_at',
                 'created_at',
@@ -262,6 +265,7 @@ class ReceiptListService
             return $this->row([
                 'id' => $item->id,
                 'receipt_number' => $item->receipt_number,
+                'offline_receipt_number' => $item->offline_receipt_number,
                 'type' => self::TYPE_ADMISSION,
                 'student_id' => $this->studentCode($item->student),
                 'student_name' => optional($item->student)->initial_name ?? 'N/A',
@@ -296,7 +300,7 @@ class ReceiptListService
                 }
             });
 
-        $this->applyCommonFilters($query, $filters);
+        $this->applyCommonFilters($query, $filters, false);   // extra income: never offline
 
         return $query->get()->map(function (ExtraIncome $item) {
             return $this->row([
@@ -328,7 +332,7 @@ class ReceiptListService
             ->whereIn('branch_id', $branchIds)
             ->when($filters['status'] === self::STATUS_ACTIVE, fn ($q) => $q->where('status', 'completed'))
             ->when($filters['status'] === self::STATUS_DELETED, fn ($q) => $q->where('status', 'cancelled'))
-            ->when($filters['receipt_number'], fn ($q) => $q->where('receipt_number', 'like', '%' . $filters['receipt_number'] . '%'))
+            ->when($filters['receipt_number'], fn ($q) => $this->whereReceipt($q, $filters['receipt_number'], true))
             ->when($filters['from_date'], fn ($q) => $q->where('paid_at', '>=', Carbon::parse($filters['from_date'])->startOfDay()))
             ->when($filters['to_date'], fn ($q) => $q->where('paid_at', '<=', Carbon::parse($filters['to_date'])->endOfDay()));
 
@@ -338,6 +342,7 @@ class ReceiptListService
             return $this->row([
                 'id' => $item->id,
                 'receipt_number' => $item->receipt_number,
+                'offline_receipt_number' => $item->offline_receipt_number,
                 'type' => self::TYPE_COURSE,
                 'student_id' => $this->studentCode($item->student),
                 'student_name' => optional($item->student)->initial_name ?? 'N/A',
@@ -365,7 +370,7 @@ class ReceiptListService
     /**
      * Status (soft delete), receipt number and date filters in SQL.
      */
-    protected function applyCommonFilters(Builder $query, array $filters): void
+    protected function applyCommonFilters(Builder $query, array $filters, bool $offlineReceipt = true): void
     {
         if ($filters['status'] === self::STATUS_DELETED) {
             $query->onlyTrashed();
@@ -375,7 +380,7 @@ class ReceiptListService
         // STATUS_ACTIVE: default SoftDeletes scope hides deleted rows
 
         if ($filters['receipt_number']) {
-            $query->where('receipt_number', 'like', '%' . $filters['receipt_number'] . '%');
+            $this->whereReceipt($query, $filters['receipt_number'], $offlineReceipt);
         }
 
         if ($filters['from_date']) {
@@ -387,7 +392,21 @@ class ReceiptListService
         }
     }
 
-    protected function normalizeFilters(array $filters): array
+    /** The REC number, or the number printed on the phone offline (OF-...). */
+    protected function whereReceipt(Builder $query, string $number, bool $offlineReceipt): Builder
+    {
+        $like = '%' . $number . '%';
+
+        return $query->where(function (Builder $q) use ($like, $offlineReceipt) {
+            $q->where('receipt_number', 'like', $like);
+
+            if ($offlineReceipt) {
+                $q->orWhere('offline_receipt_number', 'like', $like);
+            }
+        });
+    }
+
+        protected function normalizeFilters(array $filters): array
     {
         $status = strtolower(trim((string) ($filters['status'] ?? '')));
 
@@ -423,6 +442,8 @@ class ReceiptListService
         return array_merge([
             'id' => null,
             'receipt_number' => null,
+            // printed on the phone when it was taken offline (OF-...)
+            'offline_receipt_number' => null,
             'type' => null,
             'student_id' => 'N/A',
             'student_name' => 'N/A',

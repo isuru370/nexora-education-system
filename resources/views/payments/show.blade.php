@@ -25,6 +25,11 @@
                         @if ($payment->trashed())
                             <span class="ui-badge tw:bg-bs-danger! tw:align-middle! tw:text-[length:1rem]!">Deleted</span>
                         @endif
+                        @if ($payment->offline_receipt_number)
+                            <span class="ui-badge tw:bg-bs-warning! tw:text-bs-dark! tw:align-middle! tw:text-[length:0.85rem]!" title="Taken offline on the staff app">
+                                <i class="bi bi-wifi-off"></i> Offline receipt {{ $payment->offline_receipt_number }}
+                            </span>
+                        @endif
                     </h3>
                     <div class="sub">
                         Rs. {{ number_format((float) $payment->amount, 2) }}

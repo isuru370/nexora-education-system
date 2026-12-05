@@ -22,9 +22,25 @@ class CourseAttendanceService
      *
      * @return array{attendance: CourseAttendance, enrollment: CourseEnrollment, already_marked: bool}
      */
-    public function mark(CourseSession $session, Student $student, string $markMethod, ?int $userId = null): array
-    {
-        if (!$session->canMarkAttendance()) {
+    public function mark(
+        CourseSession $session,
+        Student $student,
+        string $markMethod,
+        ?int $userId = null,
+        ?\DateTimeInterface $attendedAt = null,
+        ?string $localUuid = null
+    ): array {
+        // Staff app offline: marked on the phone at $attendedAt, on the class day
+        // (the day may be over by the time the phone is back online).
+        $offline = $attendedAt !== null;
+        if ($offline && $session->session_date->isSameDay($attendedAt)) {
+            $this->sessions->reopenHeld($session);
+        }
+        $canMark = $offline
+            ? $session->status !== 'cancelled' && $session->session_date->isSameDay($attendedAt)
+            : $session->canMarkAttendance();
+
+        if (!$canMark) {
             throw ValidationException::withMessages(['session' => match (true) {
                 $session->status === 'cancelled' => 'This class day is cancelled.',
                 $session->status === 'completed' => 'This class day is over.',
@@ -60,13 +76,17 @@ class CourseAttendanceService
             'course_enrollment_id' => $enrollment->id,
             'student_id' => $student->id,
             'branch_id' => $session->branch_id,
-            'attended_at' => now(),
+            'attended_at' => $attendedAt ?? now(),
             'mark_method' => $markMethod,
+            'local_uuid' => $localUuid,
             'marked_by' => $userId,
         ]);
 
-        // Tell the parent (Settings > Notifications > Course attendance marked)
-        $this->notifications->attendanceMarked($attendance);
+        // Tell the parent (Settings > Notifications > Course attendance marked),
+        // offline only while it is still news (the same day)
+        if (!$offline || now()->isSameDay($attendedAt)) {
+            $this->notifications->attendanceMarked($attendance);
+        }
 
         return ['attendance' => $attendance, 'enrollment' => $enrollment, 'already_marked' => false];
     }

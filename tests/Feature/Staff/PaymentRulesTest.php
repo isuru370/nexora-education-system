@@ -230,7 +230,7 @@ class PaymentRulesTest extends TestCase
         ])->assertRedirect('/payment-rules');
 
         $this->assertSame(
-            ['fee_option' => true, 'custom_amount' => false, 'no_attendance' => true, 'tute' => false, 'print_receipt' => false],
+            ['fee_option' => true, 'custom_amount' => false, 'no_attendance' => true, 'tute' => false, 'print_receipt' => false, 'per_day' => false],
             PaymentRules::all()
         );
 

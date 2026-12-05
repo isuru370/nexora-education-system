@@ -19,6 +19,7 @@ class StudentClass extends Model
         'grade_id',
         'is_active',
         'is_ongoing',
+        'payment_type',
     ];
 
     protected $casts = [

@@ -23,9 +23,15 @@ class StudentAdmissionService
      * The student's primary branch is used
      * as the admission payment branch.
      */
+    /**
+     * @param  \DateTimeInterface|null  $paidAt         offline (staff app): when it was paid
+     * @param  string|null              $receiptNumber  offline: the receipt the phone printed
+     */
     public function createAdmissionPayment(
         Student $student,
-        int $admissionId
+        int $admissionId,
+        ?\DateTimeInterface $paidAt = null,
+        ?string $receiptNumber = null
     ): ?AdmissionPayment {
         $branchId = (int) $student->branch_id;
 
@@ -36,7 +42,9 @@ class StudentAdmissionService
         return DB::transaction(function () use (
             $student,
             $admissionId,
-            $branchId
+            $branchId,
+            $paidAt,
+            $receiptNumber
         ) {
             $student = Student::query()
                 ->lockForUpdate()
@@ -53,8 +61,10 @@ class StudentAdmissionService
                 'amount' => $admission->amount,
                 'payment_method' => 'cash',
                 'status' => AdmissionPayment::STATUS_PAID,
-                'paid_at' => now(),
+                'paid_at' => $paidAt ?? now(),
+                // offline staff app: the phone's receipt (OF-...) is kept, the REC number is the receipt
                 'receipt_number' => $this->receiptNumberService->generate(),
+                'offline_receipt_number' => $receiptNumber ? mb_substr(trim($receiptNumber), 0, 50) : null,
                 'user_id' => auth()->id(),
             ]);
 

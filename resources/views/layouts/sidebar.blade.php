@@ -188,6 +188,7 @@
                         ['Institute Expenses', 'bi-dash-circle-fill', 'admin.institute-expenses.index', ['admin.institute-expenses.*'], $canInstituteExpenses],
                         ['Institute Income', 'bi-bar-chart-line-fill', 'reports.institute-income.index', ['reports.institute-income.*'], $canInstituteIncome],
                         ['Receipts', 'bi-receipt', 'receipts.index', ['receipts.*'], $canReceipts],
+                        ['Offline Sync', 'bi-cloud-arrow-up', 'offline-sync.index', ['offline-sync.*'], $isBranchAdmin],
                     ],
                 ],
                 [
@@ -227,6 +228,7 @@
                     'items' => [
                         ['Payment & Attendance Rules', 'bi-sliders', 'payment-rules.index', ['payment-rules.*'], $isSuperAdmin],
                         ['ID Card Designer', 'bi-person-badge', 'card-designer.index', ['card-designer.*'], $isSuperAdmin],
+                        ['Student ID', 'bi-person-vcard', 'student-id-format.index', ['student-id-format.*'], $isSuperAdmin],
                         ['App Feedback', 'bi-chat-square-heart', 'app-feedback.index', ['app-feedback.*'], $isSuperAdmin, $newFeedback],
                         ['Database Backup', 'bi-database-fill', 'admin.setting.index', [], $isSuperAdmin, 0, '#backup'],
                         ['Laravel Logs', 'bi-file-earmark-code', 'logs.laravel.index', ['logs.laravel.*'], $isSuperAdmin],
