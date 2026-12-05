@@ -106,6 +106,9 @@ class PaymentHistoryService
         $rows = (clone $query)
             ->setEagerLoads([])
             ->reorder()
+            // the whole list, not one page of it
+            ->limit(null)
+            ->offset(null)
             ->selectRaw('
                 COUNT(*) as total,
                 SUM(CASE WHEN deleted_at IS NULL AND status = ? THEN 1 ELSE 0 END) as completed,
