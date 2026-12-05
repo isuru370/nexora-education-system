@@ -37,6 +37,13 @@ class Kernel extends ConsoleKernel
             ->everyFifteenMinutes()
             ->withoutOverlapping();
 
+        // A class whose last 8 class days in a row were cancelled is stopped
+        // (Academic > Stopped Classes, where it can be made active again)
+        $schedule->command('classes:stop-cancelled')
+            ->dailyAt('01:10')
+            ->timezone('Asia/Colombo')
+            ->withoutOverlapping();
+
         // Courses (does nothing when the "courses" feature is off)
         $schedule->command('course-sessions:complete-finished')
             ->dailyAt('20:45')
