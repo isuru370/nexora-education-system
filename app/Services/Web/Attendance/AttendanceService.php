@@ -379,6 +379,14 @@ class AttendanceService
             ->latest('id')
             ->first();
 
+        // promoted to this class and nothing paid here yet: the old class's
+        // last payment (shown with the old class's name)
+        $previousClass = null;
+        if (!$lastPayment && ($previous = \App\Support\PromotedEnrollments::previousLastPayment($enrollment))) {
+            $lastPayment = Payment::query()->find($previous->id);
+            $previousClass = $lastPayment ? $previous->class_name : null;
+        }
+
         /*
         |--------------------------------------------------------------------------
         | 5b. Paid For The Current Month
@@ -443,6 +451,9 @@ class AttendanceService
 
                     'status' =>
                     $lastPayment->status,
+
+                    // paid to the class the student was promoted from
+                    'previous_class' => $previousClass,
                 ]
                 : null,
         ];

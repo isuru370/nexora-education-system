@@ -300,6 +300,7 @@ class PromoteClassService
                 ->get(['id', 'grade_id'])->map(fn ($s) => ['id' => $s->id, 'grade_id' => $s->grade_id])->values()->all();
             $changes['new_grade_id'] = $newGrade;
             $changes['old_class_active'] = (bool) $old->is_active;
+            $changes['old_class_ongoing'] = (bool) $old->is_ongoing;
 
             $promotion = ClassPromotion::create([
                 'from_class_id' => $old->id,
@@ -358,8 +359,10 @@ class PromoteClassService
         $now = now();
 
         DB::transaction(function () use ($promotion, $c, $now) {
+            // not active and not ongoing: the Class Schedule, today's classes and
+            // the apps list ongoing classes
             DB::table('student_classes')->where('id', $promotion->from_class_id)
-                ->update(['is_active' => false, 'updated_at' => $now]);
+                ->update(['is_active' => false, 'is_ongoing' => false, 'updated_at' => $now]);
 
             foreach (collect($c['old_enrollments'] ?? [])->pluck('id')->chunk(500) as $ids) {
                 DB::table('student_class_enrollments')->whereIn('id', $ids)
@@ -430,7 +433,9 @@ class PromoteClassService
 
             // ---- the old class as it was
             DB::table('student_classes')->where('id', $promotion->from_class_id)
-                ->update(['is_active' => $c['old_class_active'] ?? true, 'updated_at' => $now]);
+                ->update(['is_active' => $c['old_class_active'] ?? true, 'updated_at' => $now]
+                    // promotions saved before "ongoing" was kept: left as it is
+                    + (array_key_exists('old_class_ongoing', $c) ? ['is_ongoing' => $c['old_class_ongoing']] : []));
 
             foreach ($c['old_enrollments'] ?? [] as $e) {
                 DB::table('student_class_enrollments')->where('id', $e['id'])
