@@ -145,6 +145,7 @@
                     'items' => [
                         ['Classes', 'bi-book-fill', 'student-classes.index', ['student-classes.*'], $canStudentClasses],
                         ['Class Schedule', 'bi-calendar-event-fill', 'class-schedules.index', ['class-schedules.index', 'class-schedules.create', 'class-schedules.edit', 'class-schedules.show'], $canClassSchedules],
+                        ['Stopped Classes', 'bi-pause-circle', 'stopped-classes.index', ['stopped-classes.*'], $isBranchAdmin],
                         ['Change Timetable', 'bi-calendar2-range', 'class-schedules.timetable', ['class-schedules.timetable'], $isBranchAdmin],
                         ['Promote Class', 'bi-arrow-up-circle-fill', 'class-promotions.index', ['class-promotions.*'], $isBranchAdmin],
                         ['Student Class Mgmt', 'bi-person-workspace', 'student-class-management.index', ['student-class-management.*'], $canStudentClassManagement],
