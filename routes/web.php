@@ -2259,6 +2259,14 @@ Route::prefix('class-schedules')
                 ->name('categorySchedules');
         });
 
+        // A new timetable (day / time / hall) for a branch from a date
+        Route::middleware(['user.active', 'role:ADMIN,BRANCH_ADMIN'])
+            ->controller(\App\Http\Controllers\Web\ClassSchedule\TimetableChangeController::class)
+            ->group(function () {
+                Route::get('/timetable', 'index')->name('timetable');
+                Route::post('/timetable', 'store')->name('timetable.store');
+            });
+
         // Changing schedules: staff only (same as the staff API)
         Route::middleware('role:ADMIN,BRANCH_ADMIN,USER')->group(function () {
             Route::get('/create', 'create')->name('create');
@@ -3012,9 +3020,21 @@ Route::prefix('close-grade')
 |--------------------------------------------------------------------------
 */
 
+// Stopped Classes: stopped after N cancelled class days in a row
+Route::prefix('stopped-classes')
+    ->name('stopped-classes.')
+    ->middleware(['auth', 'user.active', 'role:ADMIN,BRANCH_ADMIN'])
+    ->controller(\App\Http\Controllers\Web\ClassAutoStop\StoppedClassesController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/settings', 'settings')->name('settings');
+        Route::post('/{stop}/reactivate', 'reactivate')->whereNumber('stop')->name('reactivate');
+    });
+
 Route::prefix('class-promotions')
     ->name('class-promotions.')
-    ->middleware(['auth', 'user.active', 'role:ADMIN'])
+    // Branch Admin: the classes of their own branches
+    ->middleware(['auth', 'user.active', 'role:ADMIN,BRANCH_ADMIN'])
     ->controller(ClassPromotionController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');

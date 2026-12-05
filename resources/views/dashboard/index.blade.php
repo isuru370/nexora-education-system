@@ -125,6 +125,7 @@
         {{-- ALERTS --}}
         {{-- ===================================================== --}}
         @include('dashboard.partials.auto-disabled-students')
+        @include('dashboard.partials.stopped-classes')
         @php
             $lowTemporaryCards = ($issuedTemporaryCardsLeft ?? null) !== null
                 && $issuedTemporaryCardsLeft < ($lowTemporaryCardThreshold ?? 20);
