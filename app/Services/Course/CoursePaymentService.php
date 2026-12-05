@@ -27,8 +27,10 @@ class CoursePaymentService
         string $paymentMethod = 'cash',
         string $markMethod = 'manual_web',
         ?int $userId = null,
-        ?string $note = null
+        ?string $note = null,
+        array $offline = []
     ): CoursePayment {
+        // Staff app offline: $offline = [paid_at, receipt_number (printed on the phone), local_uuid]
         $amount = round($amount, 2);
 
         if (!$enrollment->isActive()) {
@@ -39,7 +41,7 @@ class CoursePaymentService
             throw ValidationException::withMessages(['payment_method' => 'Invalid payment method.']);
         }
 
-        $payment = DB::transaction(function () use ($enrollment, $amount, $paymentMethod, $markMethod, $userId, $note) {
+        $payment = DB::transaction(function () use ($enrollment, $amount, $paymentMethod, $markMethod, $userId, $note, $offline) {
             // One payment at a time per enrollment
             CourseEnrollment::query()->whereKey($enrollment->id)->lockForUpdate()->first();
 
@@ -66,7 +68,9 @@ class CoursePaymentService
                 'payment_method' => $paymentMethod,
                 'mark_method' => $markMethod,
                 'receipt_number' => $this->receipts->generate(),
-                'paid_at' => now(),
+                'offline_receipt_number' => !empty($offline['receipt_number']) ? mb_substr(trim((string) $offline['receipt_number']), 0, 50) : null,
+                'local_uuid' => $offline['local_uuid'] ?? null,
+                'paid_at' => $offline['paid_at'] ?? now(),
                 'status' => 'completed',
                 'user_id' => $userId,
                 'note' => $note,

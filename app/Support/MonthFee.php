@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Payment;
 use App\Models\StudentClassEnrollment;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -27,13 +28,20 @@ final class MonthFee
 
     /**
      * @param  iterable<Payment>  $payments  completed payments FOR this month (splitSnapshot loaded)
+     * @param  CarbonInterface|null  $month  the month (a class paid per class day: its days decide the fee)
      * @return array{class_fee: float, hall_fee: float, payable: float, paid: float, discount: float, hall_paid: float, class_paid: float, balance: float, status: string}
      */
-    public static function forEnrollment(StudentClassEnrollment $enrollment, iterable $payments, float $hallFeeNow): array
+    public static function forEnrollment(StudentClassEnrollment $enrollment, iterable $payments, float $hallFeeNow, ?CarbonInterface $month = null): array
     {
         $payments = collect($payments);
 
         $classFee = $enrollment->is_free_card ? 0.0 : round(max((float) $enrollment->final_fee, 0), 2);
+
+        // Per class day: the month's fee is one day's fee x the days to pay
+        if ($month !== null && PerDayFee::isPerDay($enrollment)) {
+            $classFee = $enrollment->is_free_card ? 0.0 : PerDayFee::month($enrollment, $month)['payable'];
+            $hallFeeNow = 0.0;
+        }
 
         $savedHallFees = $payments
             ->map(fn (Payment $payment) => $payment->splitSnapshot?->hall_fee)

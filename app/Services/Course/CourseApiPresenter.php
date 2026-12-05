@@ -116,6 +116,7 @@ class CourseApiPresenter
             'branch' => $payment->branch->name ?? null,
             'title' => 'COURSE PAYMENT',
             'receipt_number' => $payment->receipt_number,
+            'offline_receipt_number' => $payment->offline_receipt_number,
             'paid_at' => $payment->paid_at->format('Y-m-d H:i:s'),
             'status' => $payment->status,
             'student_id' => $payment->student->custom_id ?? null,
