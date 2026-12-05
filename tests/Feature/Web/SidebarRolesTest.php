@@ -98,7 +98,7 @@ class SidebarRolesTest extends TestCase
         }
 
         $branchAdmin = $this->sidebarOf($this->makeRoleUser('BRANCH_ADMIN', $this->inst['b1']));
-        foreach (['Teacher Salaries', 'Institute Expenses', 'Extra Incomes', 'Branch-wise Collection', 'Institute Income'] as $text) {
+        foreach (['Teacher Salaries', 'Institute Expenses', 'Extra Incomes', 'Branch-wise Collection', 'Institute Income', 'Promote Class', 'Change Timetable'] as $text) {
             $this->assertStringContainsString($text, $branchAdmin);
         }
         foreach (['Monthly Collection', 'Administration', 'Nexora Admin', 'Staff App QR'] as $text) {

@@ -3036,7 +3036,8 @@ Route::prefix('close-grade')
 
 Route::prefix('class-promotions')
     ->name('class-promotions.')
-    ->middleware(['auth', 'user.active', 'role:ADMIN'])
+    // Branch Admin: the classes of their own branches
+    ->middleware(['auth', 'user.active', 'role:ADMIN,BRANCH_ADMIN'])
     ->controller(ClassPromotionController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
