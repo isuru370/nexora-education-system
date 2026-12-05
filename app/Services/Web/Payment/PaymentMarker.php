@@ -9,6 +9,7 @@ use App\Models\StudentClassEnrollment;
 use App\Services\Web\Receipt\ReceiptNumberService;
 use App\Support\HallFee;
 use App\Support\PaymentRules;
+use App\Support\PromotedEnrollments;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 
@@ -66,6 +67,22 @@ class PaymentMarker
             $paymentMonth = Carbon::parse($data['payment_month'])->startOfMonth();
         } catch (\Throwable $e) {
             throw new \InvalidArgumentException('Invalid payment month.');
+        }
+
+        // 5a. A promoted class's old place: only the months before the
+        //     promotion (any old month); the start month and later belong to
+        //     the new class
+        if (!$enrollment->is_active) {
+            $before = PromotedEnrollments::payableBefore($enrollment);
+            if (!$before) {
+                throw new \InvalidArgumentException('This class enrollment is not active.');
+            }
+            if ($paymentMonth->gte($before)) {
+                throw new \InvalidArgumentException(
+                    'This class was promoted from ' . $before->format('M Y') . '. Pay months before '
+                    . $before->format('M Y') . ' here; ' . $before->format('M Y') . ' and later go to the new class.'
+                );
+            }
         }
 
         // 6. Amount
