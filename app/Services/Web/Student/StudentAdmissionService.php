@@ -119,16 +119,20 @@ class StudentAdmissionService
                     ->active()
                     ->findOrFail($admissionId);
 
-                if ($latestPayment) {
-                    $latestPayment->update([
-                        'admission_id' => $admission->id,
-                        'amount' => $admission->amount,
-                        'payment_method' => 'cash',
-                        'status' => AdmissionPayment::STATUS_PAID,
-                        'paid_at' => now(),
-                        'user_id' => auth()->id(),
-                    ]);
+                if ($latestPayment && $latestPayment->status === AdmissionPayment::STATUS_PAID) {
+                    // Already paid (at registration, on the phone or the web): editing
+                    // the student does not take the fee again. Its date and cashier
+                    // stay, so it stays in the month's collection it was paid in.
+                    // Only a different admission (fee type) is corrected.
+                    if ((int) $latestPayment->admission_id !== (int) $admission->id) {
+                        $latestPayment->update([
+                            'admission_id' => $admission->id,
+                            'amount' => $admission->amount,
+                        ]);
+                    }
                 } else {
+                    // Not paid yet, or cancelled before: the fee is taken now
+                    // (a new receipt, in this month's collection).
                     AdmissionPayment::create([
                         'branch_id' => $branchId,
                         'student_id' => $student->id,
