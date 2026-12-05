@@ -133,7 +133,7 @@
                                 <i class="bi bi-receipt"></i> Receipt Number
                             </label>
                             <input type="text" id="receipt_number" name="receipt_number" class="ui-form-control custom-input"
-                                value="{{ request('receipt_number') }}" placeholder="e.g. REC-000123">
+                                value="{{ request('receipt_number') }}" placeholder="REC-000123 or OF-A3F2-0007">
                         </div>
 
                         <div class="tw:shrink-0 tw:max-w-full tw:px-2 tw:mt-4 tw:w-full tw:md:flex-[0_0_auto] tw:md:w-[50%] tw:lg:flex-[0_0_auto] tw:lg:w-[16.66666667%]">
@@ -229,6 +229,7 @@
                     <thead>
                         <tr>
                             <th>Receipt No</th>
+                            <th title="Number printed on the staff app receipt when it was taken offline">Offline Receipt</th>
                             <th>Type</th>
                             <th>Student / Class</th>
                             <th class="tw:text-right!">Amount</th>
@@ -263,6 +264,18 @@
                                             </span>
                                         @endif
                                     </div>
+                                </td>
+
+                                {{-- Offline Receipt (printed on the phone, OF-...) --}}
+                                <td>
+                                    @if (!empty($receipt['offline_receipt_number']))
+                                        <span class="nx-badge nx-badge-amber" title="Taken offline on the staff app">
+                                            <i class="bi bi-wifi-off"></i>
+                                            {{ $receipt['offline_receipt_number'] }}
+                                        </span>
+                                    @else
+                                        <span class="cell-sub">-</span>
+                                    @endif
                                 </td>
 
                                 {{-- Type --}}
@@ -353,7 +366,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="empty-table">
+                                <td colspan="8" class="empty-table">
                                     <i class="bi bi-inbox tw:text-[length:calc(1.325rem_+_0.9vw)]! tw:xl:text-[length:2rem]! tw:block! tw:mb-2!"></i>
                                     <strong class="tw:block!">No Receipts Found</strong>
                                     <span class="cell-sub">

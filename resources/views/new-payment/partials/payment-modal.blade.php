@@ -167,6 +167,8 @@
                                    value="0"
                                    min="0"
                                    step="0.01">
+                            {{-- Payment Rules > multi-class discount (filled by the script) --}}
+                            <small id="payment-multi-class-note" class="tw:block! tw:mt-1! tw:text-(color:--nx-green)! tw:font-semibold! tw:hidden!"></small>
                         </div>
 
 
@@ -198,6 +200,11 @@
                             <div id="pmi-option" class="tw:mt-2! tw:hidden!" style="max-width: 360px">
                                 <label for="payment-fee-option" class="ui-form-label tw:font-semibold! tw:mb-1!">Fee option for this month</label>
                                 <select id="payment-fee-option" class="ui-form-select"></select>
+                            </div>
+                            {{-- Per class day: the class days of the month to pay --}}
+                            <div id="pmi-days" class="tw:mt-2! tw:hidden!">
+                                <div class="ui-form-label tw:font-semibold! tw:mb-1!">Class days to pay (<span id="pmi-days-fee"></span> a day)</div>
+                                <div id="pmi-days-list" class="tw:flex! tw:flex-wrap! tw:gap-2!"></div>
                             </div>
                             <div id="pmi-tute" class="ui-form-check tw:mt-2! tw:hidden!">
                                 <input class="ui-form-check-input" type="checkbox" id="payment-give-tute">

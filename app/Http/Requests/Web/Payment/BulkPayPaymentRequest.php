@@ -20,6 +20,10 @@ class BulkPayPaymentRequest extends FormRequest
                 'min:1',
             ],
 
+            // per class day: the class days paid (one payment each)
+            'payments.*.schedule_ids' => ['nullable', 'array', 'max:31'],
+            'payments.*.schedule_ids.*' => ['integer', 'min:1'],
+
             'payments.*.code' => [
                 'required',
                 'string',

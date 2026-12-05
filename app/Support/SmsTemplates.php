@@ -106,10 +106,10 @@ class SmsTemplates
                 'default' => "Dear Parent, [Student Name] has been registered at [Institute].\n\nAdmission fee: [Admission Fee]\n\nParent portal login\nUsername: [Username]\nPassword: [Password]\nApp: [App Link]\nKeep these details private.",
                 'placeholders' => [
                     '[Student Name]' => 'K.M.S. Wickramasinghe',
-                    '[Student ID]' => 'SA26001',
+                    '[Student ID]' => StudentIdFormat::example(null, '26'),
                     '[Institute]' => $institute,
                     '[Admission Fee]' => 'Rs. 1,000.00 PAID (Receipt ADM-000045)',
-                    '[Username]' => 'SA26001',
+                    '[Username]' => StudentIdFormat::example(null, '26'),
                     '[Password]' => '48213907',
                     '[App Link]' => (string) (config('services.parent_hub.app_link') ?: ''),
                 ],

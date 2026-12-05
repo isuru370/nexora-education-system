@@ -19,9 +19,32 @@
         ['fa-code-branch', 'Branches and users', 'Run several branches. Each staff member only sees the branches and pages they are allowed to.'],
         ['fa-envelope-open-text', 'SMS and app notifications', 'Parents get a message when attendance is marked or a payment is made.'],
         ['fa-clock-rotate-left', 'Activity log', 'Every change is recorded with who did it and when.'],
+        ['fa-sliders', 'Payment rules', 'Each institute sets its own rules: fee by attendance, a fee option per month, a custom amount, tutes with the payment.'],
+        ['fa-cloud-arrow-up', 'Offline sync review', 'Everything the app saved without internet is listed; anything that clashed is shown for a person to check.'],
+    ];
+
+    // Recent updates (newest first): the "What's new" section
+    $updates = [
+        ['fa-cloud-arrow-down', 'Works without internet', 'mobile',
+            'Attendance, fee payments, new students and adding a class keep working on the staff app when the internet or the server is down. Everything is sent automatically as soon as the connection is back.'],
+        ['fa-hourglass-half', 'Send before the last class ends', 'mobile',
+            'The dashboard shows what is waiting on the phone and the time to send it by: the end of the day\'s last class. Green, grey, amber or red tells the state at a glance.'],
+        ['fa-layer-group', 'Multi-class discount', 'web',
+            'Set it per institute: a student who pays 4 or more classes at once gets Rs. 100 off each class fee, or the count and amount you choose. The teacher\'s share is adjusted automatically.'],
+        ['fa-building-columns', 'Hall fee on every payment', 'web',
+            'Class fee and hall fee are shown separately on receipts, payment reports and the salary breakdown, so teacher shares stay exact.'],
+        ['fa-calendar-check', 'Salaries by payment date', 'web',
+            'Teacher salaries count every payment by the day it was paid. Fees received after a salary is paid move to the next salary, so nothing is missed or counted twice.'],
+        ['fa-shield-halved', 'Clashes are caught', 'web',
+            'If the same month is paid on two phones, or a card is given twice, the second one is not saved and is listed on the Offline Sync page for the office to check.'],
+        ['fa-book-open-reader', 'Offline guide in Sinhala', 'mobile',
+            'A step-by-step guide inside the app explains how to work offline, what the colours mean and what to do if the server is down.'],
+        ['fa-gauge-high', 'New staff dashboard', 'mobile',
+            'Big buttons for the work done at the door, today\'s numbers, the classes open for scanning now and the items saved on the phone.'],
     ];
 
     $mobileFeatures = [
+        ['fa-cloud-arrow-down', 'Works without internet', 'Attendance, payments, registration and adding classes keep working offline and are sent automatically when the phone is back online.'],
         ['fa-qrcode', 'Scan attendance at the door', 'Scan the student card. Attendance is marked for the class running right now, and you see this month\'s payment status straight away.'],
         ['fa-hand-holding-dollar', 'Collect fees', 'Pick the classes and months, take the payment, done. Paid, partly paid and free card students are shown clearly.'],
         ['fa-print', 'Print receipts by Bluetooth', 'Receipts print on a pocket thermal printer the moment a payment is saved.'],
@@ -663,6 +686,94 @@
             font-size: 15.5px;
         }
 
+        /* ---------- what's new ---------- */
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 18px;
+            padding: 6px 14px 6px 8px;
+            border-radius: 999px;
+            background: var(--blue-soft);
+            color: var(--ink);
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .hero-badge span {
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--blue);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .news {
+            background: var(--ink);
+            color: #fff;
+            padding: 96px 0;
+        }
+
+        .news .section-head h2 {
+            color: #fff;
+        }
+
+        .news .section-head p {
+            color: #C9D3EE;
+        }
+
+        .news-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .news-card {
+            background: var(--ink-2);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius-md);
+            padding: 24px 22px;
+        }
+
+        .news-card .ico {
+            display: inline-flex;
+            width: 44px;
+            height: 44px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: rgba(36, 83, 230, 0.28);
+            color: #B9CBFF;
+            font-size: 19px;
+        }
+
+        .news-card .tag {
+            float: right;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #DCE3F7;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .news-card h3 {
+            font-size: 20px;
+            margin: 16px 0 8px;
+            color: #fff;
+        }
+
+        .news-card p {
+            margin: 0;
+            color: #C9D3EE;
+            font-size: 15.5px;
+        }
+
         /* ---------- demo band ---------- */
         .demo-band {
             padding: 96px 0;
@@ -763,7 +874,8 @@
                 position: static;
             }
 
-            .role-grid {
+            .role-grid,
+            .news-grid {
                 grid-template-columns: 1fr 1fr;
             }
 
@@ -809,8 +921,13 @@
             }
 
             .feature-list,
-            .role-grid {
+            .role-grid,
+            .news-grid {
                 grid-template-columns: 1fr;
+            }
+
+            .news {
+                padding: 72px 0;
             }
 
             footer a {
@@ -841,6 +958,7 @@
             </a>
 
             <nav class="nav" aria-label="Main">
+                <a href="#new">What's new</a>
                 <a href="#features">Features</a>
                 <a href="#mobile">Mobile app</a>
                 <a href="#roles">Who uses it</a>
@@ -856,12 +974,14 @@
         <section class="hero">
             <div class="wrap">
                 <div>
+                    <a href="#new" class="hero-badge"><span>New</span> Works without internet</a>
                     <h1>Run your whole institute from one student card.</h1>
 
                     <p class="hero-lead">
                         Scan the card at the class door to mark attendance, collect the fee and
                         print the receipt. Students, classes, payments, teacher salaries and reports
-                        live in one system, on the office computer and on your phone.
+                        live in one system, on the office computer and on your phone, even when the
+                        internet is down.
                     </p>
 
                     <div class="hero-actions">
@@ -942,6 +1062,27 @@
             </div>
         </section>
 
+        <!-- WHAT'S NEW -->
+        <section class="news" id="new">
+            <div class="wrap">
+                <div class="section-head">
+                    <h2>What's new</h2>
+                    <p>Recent updates to the web system and the staff app.</p>
+                </div>
+
+                <ul class="news-grid">
+                    @foreach ($updates as [$icon, $title, $where, $text])
+                        <li class="news-card">
+                            <span class="tag">{{ $where === 'web' ? 'Web' : 'Mobile app' }}</span>
+                            <span class="ico"><i class="fas {{ $icon }}" aria-hidden="true"></i></span>
+                            <h3>{{ $title }}</h3>
+                            <p>{{ $text }}</p>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        </section>
+
         <!-- FEATURES -->
         <section class="features" id="features">
             <div class="wrap">
@@ -969,7 +1110,7 @@
                     <div class="split-intro">
                         <span class="platform"><i class="fas fa-mobile-screen-button"></i> Mobile app</span>
                         <h3>The front desk in your pocket</h3>
-                        <p>An Android app for staff at the class door, connected to the same system in real time.</p>
+                        <p>An Android app for staff at the class door, connected to the same system in real time, and still working when the internet is not.</p>
                     </div>
 
                     <ul class="feature-list">

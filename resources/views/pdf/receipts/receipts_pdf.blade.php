@@ -314,6 +314,9 @@
 
                     <td>
                         <span class="receipt-code">{{ $receipt['receipt_number'] ?: '-' }}</span>
+                        @if (!empty($receipt['offline_receipt_number']))
+                            <br><small>Offline: {{ $receipt['offline_receipt_number'] }}</small>
+                        @endif
                     </td>
 
                     <td>
