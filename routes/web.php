@@ -3034,6 +3034,17 @@ Route::prefix('close-grade')
 |--------------------------------------------------------------------------
 */
 
+// Stopped Classes: stopped after N cancelled class days in a row
+Route::prefix('stopped-classes')
+    ->name('stopped-classes.')
+    ->middleware(['auth', 'user.active', 'role:ADMIN,BRANCH_ADMIN'])
+    ->controller(\App\Http\Controllers\Web\ClassAutoStop\StoppedClassesController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/settings', 'settings')->name('settings');
+        Route::post('/{stop}/reactivate', 'reactivate')->whereNumber('stop')->name('reactivate');
+    });
+
 Route::prefix('class-promotions')
     ->name('class-promotions.')
     ->middleware(['auth', 'user.active', 'role:ADMIN'])
