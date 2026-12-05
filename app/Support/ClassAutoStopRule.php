@@ -23,7 +23,9 @@ class ClassAutoStopRule
     {
         $value = Cache::rememberForever(
             self::CACHE_KEY,
-            fn () => SystemSetting::query()->where('key', self::KEY)->value('value')
+            // '' when not set: a null is not kept by the cache, so every page
+            // would write the cache file again (and fail if root made it)
+            fn () => SystemSetting::query()->where('key', self::KEY)->value('value') ?? ''
         );
 
         if ($value === null || $value === '') {
