@@ -3578,6 +3578,9 @@ textarea.ui-form-control.ui-is-invalid {
 .tw\:mt-2\! {
   margin-top: calc(var(--tw-spacing) * 2) !important;
 }
+.tw\:mt-3\! {
+  margin-top: calc(var(--tw-spacing) * 3) !important;
+}
 .tw\:mt-4 {
   margin-top: calc(var(--tw-spacing) * 4);
 }
@@ -4009,6 +4012,9 @@ textarea.ui-form-control.ui-is-invalid {
 .tw\:overflow-y-auto {
   overflow-y: auto;
 }
+.tw\:rounded\! {
+  border-radius: 0.25rem !important;
+}
 .tw\:rounded-\[\.25em\] {
   border-radius: .25em;
 }
@@ -4048,6 +4054,10 @@ textarea.ui-form-control.ui-is-invalid {
 .tw\:border {
   border-style: var(--tw-border-style);
   border-width: 1px;
+}
+.tw\:border\! {
+  border-style: var(--tw-border-style) !important;
+  border-width: 1px !important;
 }
 .tw\:border-0 {
   border-style: var(--tw-border-style);
@@ -4318,6 +4328,9 @@ textarea.ui-form-control.ui-is-invalid {
 }
 .tw\:px-3 {
   padding-inline: calc(var(--tw-spacing) * 3);
+}
+.tw\:px-3\! {
+  padding-inline: calc(var(--tw-spacing) * 3) !important;
 }
 .tw\:px-4 {
   padding-inline: calc(var(--tw-spacing) * 4);
@@ -4592,6 +4605,9 @@ textarea.ui-form-control.ui-is-invalid {
 }
 .tw\:text-\[38px\] {
   font-size: 38px;
+}
+.tw\:text-\[length\:0\.85rem\]\! {
+  font-size: 0.85rem !important;
 }
 .tw\:text-\[length\:1\.1rem\]\! {
   font-size: 1.1rem !important;

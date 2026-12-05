@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Cache;
  *  tute           the payment screen shows / gives that month's tute
  *  print_receipt  the staff app prints a receipt after a payment
  *                 (ON by default; a reprint is always possible)
+ *  per_day        classes can be paid per class day (the class's Payment
+ *                 type); see PerDayFee
  *
  * Stored as rows in system_settings (payment_*).
  */
@@ -34,6 +36,7 @@ class PaymentRules
         'no_attendance' => 'payment_no_attendance',
         'tute' => 'payment_tute',
         'print_receipt' => 'payment_print_receipt',
+        'per_day' => 'payment_per_day',
     ];
 
     /** Rules that are ON until the institute turns them off. */
@@ -65,7 +68,7 @@ class PaymentRules
     }
 
     /**
-     * @return array{fee_option: bool, custom_amount: bool, no_attendance: bool, tute: bool, print_receipt: bool}
+     * @return array{fee_option: bool, custom_amount: bool, no_attendance: bool, tute: bool, print_receipt: bool, per_day: bool}
      */
     public static function all(): array
     {
@@ -103,5 +106,6 @@ class PaymentRules
     public static function forget(): void
     {
         Cache::forget(self::CACHE_KEY);
+        PerDayFee::forgetTypes();
     }
 }

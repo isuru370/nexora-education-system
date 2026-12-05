@@ -125,6 +125,9 @@
                         <div class="info-value">
                             @if ($payment->receipt_number)
                                 <span class="id-badge">{{ $payment->receipt_number }}</span>
+                                @if ($payment->offline_receipt_number)
+                                    <div class="cell-sub"><i class="bi bi-wifi-off"></i> Offline receipt {{ $payment->offline_receipt_number }}</div>
+                                @endif
                             @else
                                 <span class="cell-sub">Issued when the payment is marked as paid</span>
                             @endif

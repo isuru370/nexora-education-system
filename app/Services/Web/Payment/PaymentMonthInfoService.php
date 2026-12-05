@@ -6,7 +6,9 @@ use App\Models\ClassCategoryFeeOption;
 use App\Models\Payment;
 use App\Models\StudentClassEnrollment;
 use App\Models\StudentTute;
+use App\Support\MultiClassDiscount;
 use App\Support\PaymentRules;
+use App\Support\PerDayFee;
 use Carbon\CarbonInterface as Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -72,17 +74,33 @@ class PaymentMonthInfoService
                 ->all();
         }
 
+        // Per class day: the days of the month, each paid on its own
+        $perDay = PerDayFee::isPerDay($enrollment) ? PerDayFee::month($enrollment, $month) : null;
+        if ($perDay) {
+            $payment = $perDay['complete'] ? $payment : null;
+        }
+
         return [
             'enrollment_id' => $enrollment->id,
             'payment_month' => $month->toDateString(),
+
+            // null = paid by the month; else {fee (one day), days [{schedule_id,
+            // date, label, status: paid|due|upcoming|absent|cancelled}], to_pay, paid, ...}
+            'payment_type' => $perDay ? PerDayFee::PER_DAY : PerDayFee::MONTHLY,
+            'per_day' => $perDay,
             'payment_month_name' => $month->format('F Y'),
 
             'attendance_count' => $attendance,
             // Payment Rules > no attendance: do not take a payment, not unpaid
-            'no_attendance' => $rules['no_attendance'] && $attendance === 0,
+            'no_attendance' => !$perDay && $rules['no_attendance'] && $attendance === 0,
 
             'gross_fee' => $grossFee,
             'hall_fee' => $hallFee,
+            // multi-class discount: the screen counts the classes picked
+            'class_fee' => (float) $enrollment->final_fee,
+            'branch_id' => (int) $enrollment->branch_id,
+            'counts_for_multi_class' => MultiClassDiscount::counts($enrollment),
+            'multi_class_discount' => MultiClassDiscount::all(),
             'fee_option_enabled' => $rules['fee_option'] && $options !== [],
             'fee_options' => $options,
             'student_fee_option_id' => $enrollment->class_category_fee_option_id,
@@ -90,7 +108,8 @@ class PaymentMonthInfoService
             // Cashier may type an amount (the rest is saved as a discount)
             'custom_amount' => $rules['custom_amount'],
 
-            'already_paid' => $payment !== null,
+            // per class day: every day to pay is paid
+            'already_paid' => $perDay ? $perDay['complete'] : $payment !== null,
             'paid' => $payment ? [
                 'amount' => (float) $payment->amount,
                 'discount_amount' => (float) $payment->discount_amount,

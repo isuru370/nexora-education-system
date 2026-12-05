@@ -14,6 +14,9 @@ class StorePaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // per class day: the class day paid
+            'class_schedule_id' => ['nullable', 'integer', 'min:1'],
+
             'code' => [
                 'required',
                 'string',

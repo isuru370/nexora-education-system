@@ -38,6 +38,9 @@
         @endif
 
         <div class="row"><span>Receipt</span><span>{{ $payment->receipt_number }}</span></div>
+        @if ($payment->offline_receipt_number)
+            <div class="row"><span>Offline receipt</span><span>{{ $payment->offline_receipt_number }}</span></div>
+        @endif
         <div class="row"><span>Date</span><span>{{ $payment->paid_at->format('Y-m-d h:i A') }}</span></div>
         <div class="row"><span>Student</span><span>{{ $payment->student->custom_id ?? '' }}</span></div>
         <div>{{ $payment->student->initial_name ?? '' }}</div>

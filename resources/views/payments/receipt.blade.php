@@ -49,6 +49,9 @@
                 Teacher: {{ $row['teacher_name'] ?? '-' }}<br>
                 Month: {{ $row['payment_month'] ?? '-' }}<br>
                 Receipt: {{ $row['receipt_no'] ?? $payment->receipt_number }}<br>
+                @if (!empty($row['offline_receipt_number'] ?? $payment->offline_receipt_number))
+                    Offline receipt: {{ $row['offline_receipt_number'] ?? $payment->offline_receipt_number }}<br>
+                @endif
                 Class Fee: Rs. {{ number_format((float) ($row['class_fee'] ?? 0), 2) }}<br>
                 @if ((float) ($row['hall_fee'] ?? 0) > 0)
                     Hall Fee: Rs. {{ number_format((float) $row['hall_fee'], 2) }}<br>

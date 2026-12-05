@@ -31,6 +31,7 @@ class AdmissionPayment extends Model
         'payment_method',
         'status',
         'receipt_number',
+        'offline_receipt_number',
         'note',
     ];
 

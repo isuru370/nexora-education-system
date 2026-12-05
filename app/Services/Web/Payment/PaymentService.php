@@ -2,6 +2,7 @@
 
 namespace App\Services\Web\Payment;
 
+use App\Support\MultiClassDiscount;
 use App\Services\Branch\BranchAccessService;
 use App\Models\Payment;
 use App\Services\Notification\PaymentNotificationService;
@@ -107,6 +108,9 @@ class PaymentService
 
             'classes' => $this->dataBuilder
                 ->classes($enrollments),
+
+            // several classes paid at once: the screen shows the discount
+            'multi_class_discount' => MultiClassDiscount::all(),
         ];
     }
 
@@ -163,8 +167,19 @@ class PaymentService
      *     ↓
      * Receipt
      */
-    public function pay(array $data): array
+    /**
+     * @param  float  $multiClassDiscount  offline staff app only: the
+     *                                     multi-class discount the phone gave
+     *                                     (already checked against the rule)
+     */
+    public function pay(array $data, float $multiClassDiscount = 0): array
     {
+        // one class: no multi-class discount, never from the request
+        unset($data['multi_class_discount']);
+        if ($multiClassDiscount > 0) {
+            $data['multi_class_discount'] = $multiClassDiscount;
+        }
+
         /*
         |--------------------------------------------------------------------------
         | Validate Required Input
@@ -350,6 +365,42 @@ class PaymentService
      * - Optional per payment.
      * - If discount_amount is missing, PaymentMarker uses 0.
      */
+    /**
+     * Per class day: an item for several class days (schedule_ids) becomes
+     * one payment per day, the amount (and discount) shared out equally.
+     */
+    public static function splitPerDay(array $payments): array
+    {
+        $out = [];
+
+        foreach ($payments as $item) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($item['schedule_ids'] ?? [])))));
+            unset($item['schedule_ids']);
+
+            if ($ids === []) {
+                $out[] = $item;
+                continue;
+            }
+
+            $count = count($ids);
+            $share = function (float $total, int $index) use ($count): float {
+                $each = floor($total * 100 / $count) / 100;
+
+                return $index === $count - 1 ? round($total - $each * ($count - 1), 2) : $each;
+            };
+
+            foreach ($ids as $index => $scheduleId) {
+                $out[] = array_merge($item, [
+                    'class_schedule_id' => $scheduleId,
+                    'amount' => $share((float) ($item['amount'] ?? 0), $index),
+                    'discount_amount' => $share((float) ($item['discount_amount'] ?? 0), $index),
+                ]);
+            }
+        }
+
+        return $out;
+    }
+
     public function bulkPay(array $payments): array
     {
         /*
@@ -363,6 +414,8 @@ class PaymentService
                 'No payments provided.'
             );
         }
+
+        $payments = self::splitPerDay(array_values($payments));
 
         /*
         |--------------------------------------------------------------------------
@@ -430,6 +483,29 @@ class PaymentService
         */
 
         $paidAt = now();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 4b. Multi-class discount (Payment Rules)
+        |--------------------------------------------------------------------------
+        |
+        | Several classes paid at once: each one's class fee less the rule's
+        | amount. Worked out here, never taken from the request.
+        |
+        */
+
+        $enrollments = [];
+        foreach ($payments as $index => $item) {
+            unset($payments[$index]['multi_class_discount']);
+            $enrollments[$index] = isset($item['enrollment_id'])
+                ? $this->studentFinder->findEnrollment($firstStudent, (int) $item['enrollment_id'])
+                : null;
+        }
+        foreach (MultiClassDiscount::forEnrollments($enrollments) as $index => $discount) {
+            if ($discount > 0) {
+                $payments[$index]['multi_class_discount'] = $discount;
+            }
+        }
 
         /*
         |--------------------------------------------------------------------------

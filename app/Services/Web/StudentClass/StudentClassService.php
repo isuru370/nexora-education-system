@@ -202,6 +202,9 @@ class StudentClassService
                 'grade_id' => $gradeId,
                 'is_active' => $data['is_active'] ?? false,
                 'is_ongoing' => $data['is_ongoing'] ?? false,
+                'payment_type' => \App\Support\PerDayFee::enabled() && ($data['payment_type'] ?? null) === 'per_day'
+                    ? 'per_day'
+                    : 'monthly',
             ]);
 
             $this->classPaymentConfigService->createForClass(
@@ -270,6 +273,20 @@ class StudentClassService
             $gradeId = $this->resolveGradeId($data);
             $subjectId = $this->resolveSubjectId($data);
 
+            // Per class day: the payment type changes only in a month with no
+            // payment yet (a month is paid one way)
+            if (isset($data['payment_type']) && $data['payment_type'] !== $studentClass->payment_type
+                && \App\Support\PerDayFee::enabled()
+                && \App\Models\Payment::query()
+                    ->whereHas('enrollment', fn ($query) => $query->where('student_class_id', $studentClass->id))
+                    ->where('status', 'completed')
+                    ->whereDate('payment_month', now()->startOfMonth()->toDateString())
+                    ->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'payment_type' => 'This class already has payments this month. Change the payment type at the start of next month.',
+                ]);
+            }
+
             // Update student class.
             $studentClass->update([
                 'class_name' => $data['class_name'],
@@ -280,7 +297,12 @@ class StudentClassService
                 'grade_id' => $gradeId,
                 'is_active' => $data['is_active'] ?? false,
                 'is_ongoing' => $data['is_ongoing'] ?? false,
+                // per class day: only while the Payment Rule is on (else kept)
+                'payment_type' => \App\Support\PerDayFee::enabled() && isset($data['payment_type'])
+                    ? ($data['payment_type'] === 'per_day' ? 'per_day' : 'monthly')
+                    : $studentClass->payment_type,
             ]);
+            \App\Support\PerDayFee::forgetTypes();
 
             // Update payment configuration through its service.
             $this->classPaymentConfigService->updateForClass(

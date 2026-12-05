@@ -475,7 +475,7 @@ class MonthlyReportService
     protected function studentRow($enrollment, Carbon $month, float $hallFeeNow, ?Collection $collected, bool $showPhones): array
     {
         $student = $enrollment->student;
-        $fee = MonthFee::forEnrollment($enrollment, $enrollment->payments, $hallFeeNow);
+        $fee = MonthFee::forEnrollment($enrollment, $enrollment->payments, $hallFeeNow, $month);
         $status = $fee['status'];
         $attendance = null;
 
