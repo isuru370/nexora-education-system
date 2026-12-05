@@ -3,6 +3,7 @@
 namespace App\Services\Web\ClassPromotion;
 
 use App\Models\ClassPromotion;
+use App\Services\Branch\BranchAccessService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,20 @@ use Illuminate\Validation\ValidationException;
 class PromoteClassService
 {
     public const CANCEL_REASON = 'Class promoted';
+
+    /** Branches the user may promote in (Admin: all; Branch Admin: their own). */
+    public function branchIds(): array
+    {
+        return app(BranchAccessService::class)->getBranchIds()->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** A promotion of a class in one of the user's branches. */
+    public function canSee(ClassPromotion $promotion): bool
+    {
+        $branch = DB::table('student_classes')->where('id', $promotion->from_class_id)->value('branch_id');
+
+        return $branch !== null && in_array((int) $branch, $this->branchIds(), true);
+    }
     private const MAX_SCHEDULE_DAYS = 550;
 
     // ---------------------------------------------------------------------
@@ -53,6 +68,7 @@ class PromoteClassService
             ->leftJoin('branches as b', 'b.id', '=', 'c.branch_id')
             ->whereNull('c.deleted_at')
             ->where('c.is_active', true)
+            ->whereIn('c.branch_id', $this->branchIds())
             ->select('c.id', 'c.class_name', 'g.grade_name', 't.full_name as teacher', 'b.name as branch')
             ->selectSub(
                 DB::table('student_class_enrollments')->whereColumn('student_class_id', 'c.id')
@@ -140,6 +156,9 @@ class PromoteClassService
             ->filter(fn ($r) => ! empty($r['include']) || ! array_key_exists('include', $r))
             ->values();
         foreach ($rows as $r) {
+            if (! empty($r['class_hall_id']) && ! DB::table('class_halls')->where('id', (int) $r['class_hall_id'])->where('branch_id', $old->branch_id)->exists()) {
+                throw ValidationException::withMessages(['schedules' => 'A schedule row has a hall of another branch.']);
+            }
             if (! $categoryIds->contains((int) ($r['class_category_fee_id'] ?? 0))) {
                 throw ValidationException::withMessages(['schedules' => 'A schedule row has a category that is not in this class.']);
             }
@@ -513,7 +532,7 @@ class PromoteClassService
             ->whereNull('c.deleted_at')->where('c.id', $classId)
             ->first(['c.*', 'g.grade_name', 't.full_name as teacher']);
 
-        if (! $class) {
+        if (! $class || ! in_array((int) $class->branch_id, $this->branchIds(), true)) {
             throw ValidationException::withMessages(['class_id' => 'Class not found.']);
         }
         if (! $class->is_active) {

@@ -59,10 +59,46 @@ class PromoteClassTest extends TestCase
         return (int) ClassPromotion::value('to_class_id');
     }
 
-    public function test_only_admin(): void
+    public function test_admin_and_branch_admin_only(): void
     {
         $this->actingAs($this->inst['cashier'])->get('/class-promotions')->assertForbidden();
         $this->actingAs($this->inst['admin'])->get('/class-promotions')->assertOk()->assertSee('Maths 10 CMB');
+    }
+
+    public function test_a_branch_admin_promotes_the_classes_of_their_own_branch(): void
+    {
+        $i = $this->inst;
+        $branchAdmin = $this->makeRoleUser('BRANCH_ADMIN', $i['b1']);
+
+        // only their branch's classes
+        $this->actingAs($branchAdmin)->get('/class-promotions')->assertOk()
+            ->assertSee('Maths 10 CMB')->assertDontSee('Maths 10 KDY');
+        $this->actingAs($branchAdmin)->get('/class-promotions/create?class_id=' . $i['c2'])
+            ->assertRedirect('/class-promotions');
+
+        // from today: the new timetable from 5 Dec, the old days before stay
+        $this->actingAs($branchAdmin)->post('/class-promotions', [
+            'from_class_id' => $i['c1'], 'class_name' => 'Maths 11 CMB', 'grade_id' => $this->grade11,
+            'teacher_id' => $i['teacher'], 'start_date' => '2026-10-01', 'schedule_until' => '2027-09-30',
+            'student_ids' => [$i['s1']],
+            'schedules' => [['include' => 1, 'class_day' => 'sunday', 'start_time' => '08:00', 'end_time' => '10:00', 'class_category_fee_id' => $i['f1']]],
+        ])->assertRedirect();
+        $promotion = ClassPromotion::firstOrFail();
+        $this->actingAs($branchAdmin)->get('/class-promotions/' . $promotion->id)->assertOk();
+
+        // a class of another branch
+        $this->actingAs($branchAdmin)->post('/class-promotions', [
+            'from_class_id' => $i['c2'], 'class_name' => 'Maths 11 KDY', 'grade_id' => $this->grade11,
+            'teacher_id' => $i['teacher'], 'start_date' => '2026-10-01', 'schedule_until' => '2027-09-30',
+            'student_ids' => [$i['s3']],
+        ])->assertSessionHas('error', 'Class not found.');
+        $this->assertSame(1, ClassPromotion::count());
+
+        // not their branch: no history, no page, no undo
+        DB::table('branch_users')->where('user_id', $branchAdmin->id)->update(['branch_id' => $i['b2']]);
+        $this->actingAs($branchAdmin->fresh())->get('/class-promotions')->assertOk()->assertDontSee('Maths 11 CMB');
+        $this->actingAs($branchAdmin->fresh())->get('/class-promotions/' . $promotion->id)->assertForbidden();
+        $this->actingAs($branchAdmin->fresh())->post('/class-promotions/' . $promotion->id . '/undo')->assertForbidden();
     }
 
     public function test_form_suggests_next_grade_copies_schedule_and_warns_about_paid_months(): void
