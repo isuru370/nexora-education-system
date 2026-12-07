@@ -1130,8 +1130,8 @@ document.addEventListener('DOMContentLoaded', function () {
         let html = `
             <div id="receipt-print-area" class="receipt-paper">
                 <div class="bs-text-center tw:text-center!">
-                    <strong>${escapeHtml(@json(strtoupper(config('app.name'))))}</strong><br>
-                    PAYMENT RECEIPT
+                    ${show('institute_name') ? `<strong>${escapeHtml(@json(strtoupper(config('app.name'))))}</strong><br>` : ''}
+                    <strong>${escapeHtml(rules.title || 'PAYMENT RECEIPT')}</strong>
                 </div>
                 <div class="receipt-line"></div>
                 ${lines([
@@ -1192,6 +1192,27 @@ document.addEventListener('DOMContentLoaded', function () {
         return html;
     }
 
+    // Settings > Receipt > No side / bottom margin
+    function receiptPadding() {
+        return (window.NX_RECEIPT || {}).no_margin ? '2mm 0 0' : '3mm';
+    }
+
+    // No side / bottom margin: the page is as long as the slip, so the
+    // printer does not feed blank paper after it
+    function fitReceiptPage(win) {
+        if (!(window.NX_RECEIPT || {}).no_margin) return;
+        const paper = win.document.querySelector('.receipt-paper');
+        if (!paper) return;
+        const mm = Math.ceil(paper.getBoundingClientRect().height * 25.4 / 96) + 1;
+        const style = win.document.createElement('style');
+        style.textContent = '@page{size:58mm ' + mm + 'mm;margin:0}';
+        win.document.head.appendChild(style);
+    }
+
+    function receiptTitle() {
+        return (window.NX_RECEIPT || {}).title || 'Payment Receipt';
+    }
+
     function showReceipt(receipt) {
         if (!receipt) return;
 
@@ -1217,12 +1238,12 @@ document.addEventListener('DOMContentLoaded', function () {
             <html>
             <head>
                 <meta charset="UTF-8">
-                <title>Payment Receipt</title>
+                <title>${escapeHtml(receiptTitle())}</title>
                 <style>
                     @page{size:58mm auto;margin:0}
                     html,body{margin:0;padding:0;width:58mm}
                     body{font-family:monospace;font-size:11px;color:#000;background:#fff}
-                    .receipt-paper{width:58mm;box-sizing:border-box;padding:3mm}
+                    .receipt-paper{width:58mm;box-sizing:border-box;padding:${receiptPadding()}}
                     .receipt-line{border-top:1px dashed #000;margin:6px 0}
                     .receipt-summary{line-height:1.6}
                     .receipt-item{line-height:1.45;word-break:break-word}
@@ -1236,6 +1257,7 @@ document.addEventListener('DOMContentLoaded', function () {
         printWindow.focus();
 
         setTimeout(function () {
+            fitReceiptPage(printWindow);
             printWindow.print();
             setTimeout(function () {
                 printWindow.close();
@@ -1267,12 +1289,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <!DOCTYPE html>
                 <html>
                 <head>
-                    <title>Payment Receipt</title>
+                    <title>${escapeHtml(receiptTitle())}</title>
                     <style>
                         @page{size:58mm auto;margin:0}
                         html,body{margin:0;padding:0;width:58mm}
                         body{font-family:monospace;font-size:11px}
-                        .receipt-paper{width:58mm;box-sizing:border-box;padding:3mm}
+                        .receipt-paper{width:58mm;box-sizing:border-box;padding:${receiptPadding()}}
                         .receipt-line{border-top:1px dashed #000;margin:6px 0}
                         .receipt-summary{line-height:1.6}
                         .receipt-item{line-height:1.45}
@@ -1286,6 +1308,7 @@ document.addEventListener('DOMContentLoaded', function () {
             printWindow.focus();
 
             setTimeout(function () {
+                fitReceiptPage(printWindow);
                 printWindow.print();
                 setTimeout(function () {
                     printWindow.close();
