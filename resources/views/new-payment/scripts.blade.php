@@ -1130,8 +1130,8 @@ document.addEventListener('DOMContentLoaded', function () {
         let html = `
             <div id="receipt-print-area" class="receipt-paper">
                 <div class="bs-text-center tw:text-center!">
-                    <strong>${escapeHtml(@json(strtoupper(config('app.name'))))}</strong><br>
-                    ${escapeHtml(rules.title || 'PAYMENT RECEIPT')}
+                    ${show('institute_name') ? `<strong>${escapeHtml(@json(strtoupper(config('app.name'))))}</strong><br>` : ''}
+                    <strong>${escapeHtml(rules.title || 'PAYMENT RECEIPT')}</strong>
                 </div>
                 <div class="receipt-line"></div>
                 ${lines([
@@ -1192,9 +1192,21 @@ document.addEventListener('DOMContentLoaded', function () {
         return html;
     }
 
-    // Settings > Receipt > No left / right margin
+    // Settings > Receipt > No side / bottom margin
     function receiptPadding() {
-        return (window.NX_RECEIPT || {}).no_side_margin ? '3mm 0' : '3mm';
+        return (window.NX_RECEIPT || {}).no_margin ? '2mm 0 0' : '3mm';
+    }
+
+    // No side / bottom margin: the page is as long as the slip, so the
+    // printer does not feed blank paper after it
+    function fitReceiptPage(win) {
+        if (!(window.NX_RECEIPT || {}).no_margin) return;
+        const paper = win.document.querySelector('.receipt-paper');
+        if (!paper) return;
+        const mm = Math.ceil(paper.getBoundingClientRect().height * 25.4 / 96) + 1;
+        const style = win.document.createElement('style');
+        style.textContent = '@page{size:58mm ' + mm + 'mm;margin:0}';
+        win.document.head.appendChild(style);
     }
 
     function receiptTitle() {
@@ -1245,6 +1257,7 @@ document.addEventListener('DOMContentLoaded', function () {
         printWindow.focus();
 
         setTimeout(function () {
+            fitReceiptPage(printWindow);
             printWindow.print();
             setTimeout(function () {
                 printWindow.close();
@@ -1295,6 +1308,7 @@ document.addEventListener('DOMContentLoaded', function () {
             printWindow.focus();
 
             setTimeout(function () {
+                fitReceiptPage(printWindow);
                 printWindow.print();
                 setTimeout(function () {
                     printWindow.close();

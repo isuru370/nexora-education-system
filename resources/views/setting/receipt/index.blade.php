@@ -12,7 +12,7 @@
                     <h1 class="hero-title">Receipt</h1>
                     <p class="hero-subtitle">
                         Choose what the class payment receipt shows (staff app print and web New Payment).
-                        The institute name, the title, the class name and the TOTAL always print.
+                        The title, the class name and the TOTAL always print.
                     </p>
                 </div>
                 <div class="hero-right">
@@ -67,12 +67,12 @@
                             <input type="text" name="title" id="r-title" class="ui-form-control tw:mb-3!" maxlength="{{ \App\Support\ReceiptRules::TITLE_MAX }}"
                                 value="{{ old('title', $rules['title'] === \App\Support\ReceiptRules::TITLE_DEFAULT ? '' : $rules['title']) }}" placeholder="PAYMENT RECEIPT">
                             <div class="ui-form-check ui-form-switch tw:flex! tw:items-center! tw:justify-between! tw:py-2! tw:pl-0!">
-                                <label class="ui-form-check-label" for="r-no_side_margin">No left / right margin (web print)</label>
+                                <label class="ui-form-check-label" for="r-no_margin">No side / bottom margin (web print: no blank paper at the bottom)</label>
                                 <span>
-                                    <input type="hidden" name="no_side_margin" value="0">
+                                    <input type="hidden" name="no_margin" value="0">
                                     <input class="ui-form-check-input tw:text-[length:1.25rem]! tw:ml-0!" type="checkbox" role="switch"
-                                        name="no_side_margin" value="1" id="r-no_side_margin"
-                                        {{ old('no_side_margin', $rules['no_side_margin']) ? 'checked' : '' }}>
+                                        name="no_margin" value="1" id="r-no_margin"
+                                        {{ old('no_margin', $rules['no_margin']) ? 'checked' : '' }}>
                                 </span>
                             </div>
                         </div>
@@ -123,7 +123,7 @@
 
             function render() {
                 const title = document.getElementById('r-title').value.trim().toUpperCase() || 'PAYMENT RECEIPT';
-                const out = [name, title, line];
+                const out = on('institute_name') ? [name, title, line] : [title, line];
                 if (on('date')) out.push('Date  : 18 Nov 2026 07:45 AM');
                 if (on('month')) out.push('Month : November 2026');
                 if (on('date') || on('month')) out.push(line);

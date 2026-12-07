@@ -17,7 +17,7 @@
         @page { size: 58mm auto; margin: 0; }
         html, body { margin: 0; padding: 0; background: #fff; color: #000; }
         body { font-family: monospace; font-size: 11px; }
-        .receipt-paper { width: 58mm; box-sizing: border-box; padding: {{ $receiptRules['no_side_margin'] ? '3mm 0' : '3mm' }}; margin: 0 auto; }
+        .receipt-paper { width: 58mm; box-sizing: border-box; padding: {{ $receiptRules['no_margin'] ? '2mm 0 0' : '3mm' }}; margin: 0 auto; }
         .receipt-line { border-top: 1px dashed #000; margin: 6px 0; }
         .receipt-item, .receipt-summary { line-height: 1.5; word-break: break-word; }
         .bs-text-center { text-align: center; }
@@ -31,8 +31,10 @@
 <body>
     <div class="receipt-paper">
         <div class="bs-text-center tw:text-center!">
-            <strong>NEXORA EDU</strong><br>
-            {{ $receiptRules['title'] }}<br>
+            @if ($receiptRules['institute_name'])
+                <strong>{{ strtoupper(config('app.name')) }}</strong><br>
+            @endif
+            <strong>{{ $receiptRules['title'] }}</strong><br>
             <span class="reprint">(COPY)</span>
         </div>
         <div class="receipt-line"></div>
@@ -79,6 +81,13 @@
 
     <script>
         window.addEventListener('load', function () {
+            @if ($receiptRules['no_margin'])
+                // the page is as long as the slip: no blank paper after it
+                const mm = Math.ceil(document.querySelector('.receipt-paper').getBoundingClientRect().height * 25.4 / 96) + 1;
+                const style = document.createElement('style');
+                style.textContent = '@page{size:58mm ' + mm + 'mm;margin:0}';
+                document.head.appendChild(style);
+            @endif
             setTimeout(function () { window.print(); }, 300);
         });
     </script>
