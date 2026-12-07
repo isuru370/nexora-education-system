@@ -12,7 +12,7 @@
                     <h1 class="hero-title">Receipt</h1>
                     <p class="hero-subtitle">
                         Choose what the class payment receipt shows (staff app print and web New Payment).
-                        The institute name, "PAYMENT RECEIPT", the class name and the TOTAL always print.
+                        The institute name, the title, the class name and the TOTAL always print.
                     </p>
                 </div>
                 <div class="hero-right">
@@ -53,6 +53,28 @@
                                     </span>
                                 </div>
                             @endforeach
+                        </div>
+                    </div>
+
+                    <div class="nx-card tw:mb-4!">
+                        <div class="nx-card-header">
+                            <div>
+                                <h5 class="nx-card-title"><i class="bi bi-type tw:text-(color:--nx-blue)!"></i> Title &amp; paper</h5>
+                                <p class="nx-card-subtitle">The heading under the institute name, e.g. PAYMENT SLIP. Empty = PAYMENT RECEIPT.</p>
+                            </div>
+                        </div>
+                        <div class="tw:p-4! tw:pt-0!">
+                            <input type="text" name="title" id="r-title" class="ui-form-control tw:mb-3!" maxlength="{{ \App\Support\ReceiptRules::TITLE_MAX }}"
+                                value="{{ old('title', $rules['title'] === \App\Support\ReceiptRules::TITLE_DEFAULT ? '' : $rules['title']) }}" placeholder="PAYMENT RECEIPT">
+                            <div class="ui-form-check ui-form-switch tw:flex! tw:items-center! tw:justify-between! tw:py-2! tw:pl-0!">
+                                <label class="ui-form-check-label" for="r-no_side_margin">No left / right margin (web print)</label>
+                                <span>
+                                    <input type="hidden" name="no_side_margin" value="0">
+                                    <input class="ui-form-check-input tw:text-[length:1.25rem]! tw:ml-0!" type="checkbox" role="switch"
+                                        name="no_side_margin" value="1" id="r-no_side_margin"
+                                        {{ old('no_side_margin', $rules['no_side_margin']) ? 'checked' : '' }}>
+                                </span>
+                            </div>
                         </div>
                     </div>
 
@@ -100,7 +122,8 @@
             const line = '--------------------------------';
 
             function render() {
-                const out = [name, 'PAYMENT RECEIPT', line];
+                const title = document.getElementById('r-title').value.trim().toUpperCase() || 'PAYMENT RECEIPT';
+                const out = [name, title, line];
                 if (on('date')) out.push('Date  : 18 Nov 2026 07:45 AM');
                 if (on('month')) out.push('Month : November 2026');
                 if (on('date') || on('month')) out.push(line);
@@ -129,6 +152,7 @@
 
             document.querySelectorAll('.receipt-toggle').forEach((el) => el.addEventListener('change', render));
             document.getElementById('r-footer').addEventListener('input', render);
+            document.getElementById('r-title').addEventListener('input', render);
             render();
         })();
     </script>

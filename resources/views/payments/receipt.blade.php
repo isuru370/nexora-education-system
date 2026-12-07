@@ -4,6 +4,7 @@
     $summary = $receipt['summary'] ?? [];
     $totalHallFee = (float) ($summary['total_hall_fee'] ?? 0);
     $totalFee = (float) ($summary['total_final_fee'] ?? ($receipt['total'] ?? 0));
+    $receiptRules = \App\Support\ReceiptRules::all();
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -16,7 +17,7 @@
         @page { size: 58mm auto; margin: 0; }
         html, body { margin: 0; padding: 0; background: #fff; color: #000; }
         body { font-family: monospace; font-size: 11px; }
-        .receipt-paper { width: 58mm; box-sizing: border-box; padding: 3mm; margin: 0 auto; }
+        .receipt-paper { width: 58mm; box-sizing: border-box; padding: {{ $receiptRules['no_side_margin'] ? '3mm 0' : '3mm' }}; margin: 0 auto; }
         .receipt-line { border-top: 1px dashed #000; margin: 6px 0; }
         .receipt-item, .receipt-summary { line-height: 1.5; word-break: break-word; }
         .bs-text-center { text-align: center; }
@@ -31,7 +32,7 @@
     <div class="receipt-paper">
         <div class="bs-text-center tw:text-center!">
             <strong>NEXORA EDU</strong><br>
-            PAYMENT RECEIPT<br>
+            {{ $receiptRules['title'] }}<br>
             <span class="reprint">(COPY)</span>
         </div>
         <div class="receipt-line"></div>

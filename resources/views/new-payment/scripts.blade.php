@@ -1131,7 +1131,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <div id="receipt-print-area" class="receipt-paper">
                 <div class="bs-text-center tw:text-center!">
                     <strong>${escapeHtml(@json(strtoupper(config('app.name'))))}</strong><br>
-                    PAYMENT RECEIPT
+                    ${escapeHtml(rules.title || 'PAYMENT RECEIPT')}
                 </div>
                 <div class="receipt-line"></div>
                 ${lines([
@@ -1192,6 +1192,15 @@ document.addEventListener('DOMContentLoaded', function () {
         return html;
     }
 
+    // Settings > Receipt > No left / right margin
+    function receiptPadding() {
+        return (window.NX_RECEIPT || {}).no_side_margin ? '3mm 0' : '3mm';
+    }
+
+    function receiptTitle() {
+        return (window.NX_RECEIPT || {}).title || 'Payment Receipt';
+    }
+
     function showReceipt(receipt) {
         if (!receipt) return;
 
@@ -1217,12 +1226,12 @@ document.addEventListener('DOMContentLoaded', function () {
             <html>
             <head>
                 <meta charset="UTF-8">
-                <title>Payment Receipt</title>
+                <title>${escapeHtml(receiptTitle())}</title>
                 <style>
                     @page{size:58mm auto;margin:0}
                     html,body{margin:0;padding:0;width:58mm}
                     body{font-family:monospace;font-size:11px;color:#000;background:#fff}
-                    .receipt-paper{width:58mm;box-sizing:border-box;padding:3mm}
+                    .receipt-paper{width:58mm;box-sizing:border-box;padding:${receiptPadding()}}
                     .receipt-line{border-top:1px dashed #000;margin:6px 0}
                     .receipt-summary{line-height:1.6}
                     .receipt-item{line-height:1.45;word-break:break-word}
@@ -1267,12 +1276,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <!DOCTYPE html>
                 <html>
                 <head>
-                    <title>Payment Receipt</title>
+                    <title>${escapeHtml(receiptTitle())}</title>
                     <style>
                         @page{size:58mm auto;margin:0}
                         html,body{margin:0;padding:0;width:58mm}
                         body{font-family:monospace;font-size:11px}
-                        .receipt-paper{width:58mm;box-sizing:border-box;padding:3mm}
+                        .receipt-paper{width:58mm;box-sizing:border-box;padding:${receiptPadding()}}
                         .receipt-line{border-top:1px dashed #000;margin:6px 0}
                         .receipt-summary{line-height:1.6}
                         .receipt-item{line-height:1.45}

@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Cache;
  * What the class payment receipt shows (staff app print + web New Payment).
  * Settings > Receipt (Admin / Super Admin). Everything is ON by default, so
  * the receipt does not change until the institute turns something off.
- * The institute name, "PAYMENT RECEIPT", class name and TOTAL always print.
+ * The institute name, the title ("PAYMENT RECEIPT", or e.g. "PAYMENT SLIP"),
+ * class name and TOTAL always print.
  *
  * Stored as rows in system_settings (receipt_*).
  */
@@ -38,14 +39,24 @@ class ReceiptRules
 
     public const FOOTER_MAX = 60;
 
+    /** Heading under the institute name (empty = PAYMENT RECEIPT), e.g. PAYMENT SLIP */
+    public const TITLE_KEY = 'receipt_title';
+
+    public const TITLE_DEFAULT = 'PAYMENT RECEIPT';
+
+    public const TITLE_MAX = 30;
+
+    /** 1 = print with no left / right margin (web receipt) */
+    public const NO_SIDE_MARGIN_KEY = 'receipt_no_side_margin';
+
     /**
-     * @return array<string, bool|string>  every field => bool, plus footer => string
+     * @return array<string, bool|string>  every field => bool, plus footer / title => string, no_side_margin => bool
      */
     public static function all(): array
     {
         $values = Cache::rememberForever(self::CACHE_KEY, function () {
             return SystemSetting::query()
-                ->whereIn('key', [...array_column(self::FIELDS, 0), self::FOOTER_KEY])
+                ->whereIn('key', [...array_column(self::FIELDS, 0), self::FOOTER_KEY, self::TITLE_KEY, self::NO_SIDE_MARGIN_KEY])
                 ->pluck('value', 'key')
                 ->all();
         });
@@ -56,6 +67,9 @@ class ReceiptRules
         }
 
         $rules['footer'] = (string) ($values[self::FOOTER_KEY] ?? '');
+        $title = trim((string) ($values[self::TITLE_KEY] ?? ''));
+        $rules['title'] = $title !== '' ? $title : self::TITLE_DEFAULT;
+        $rules['no_side_margin'] = ($values[self::NO_SIDE_MARGIN_KEY] ?? '0') === '1';
 
         return $rules;
     }
@@ -68,7 +82,7 @@ class ReceiptRules
     /**
      * @param  array<string, bool>  $fields
      */
-    public static function save(array $fields, ?string $footer): void
+    public static function save(array $fields, ?string $footer, ?string $title = null, ?bool $noSideMargin = null): void
     {
         foreach (self::FIELDS as $name => [$key]) {
             SystemSetting::query()->updateOrCreate(
@@ -81,6 +95,21 @@ class ReceiptRules
             ['key' => self::FOOTER_KEY],
             ['value' => trim((string) $footer)]
         );
+
+        if ($title !== null) {
+            $title = mb_strtoupper(trim($title));
+            SystemSetting::query()->updateOrCreate(
+                ['key' => self::TITLE_KEY],
+                ['value' => $title === self::TITLE_DEFAULT ? '' : $title]
+            );
+        }
+
+        if ($noSideMargin !== null) {
+            SystemSetting::query()->updateOrCreate(
+                ['key' => self::NO_SIDE_MARGIN_KEY],
+                ['value' => $noSideMargin ? '1' : '0']
+            );
+        }
 
         self::forget();
     }
