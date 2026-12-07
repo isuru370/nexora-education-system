@@ -333,8 +333,9 @@ class MobileDashboardService
     {
         $schedules = ClassSchedule::query()
             ->with([
-                'studentClass:id,class_name,teacher_id,branch_id',
+                'studentClass:id,class_name,teacher_id,branch_id,grade_id',
                 'studentClass.teacher:id,full_name,initials',
+                'studentClass.grade:id,grade_name',
                 'hall:id,hall_name',
                 'branch:id,name,code',
             ])
@@ -371,6 +372,7 @@ class MobileDashboardService
                 'id' => $s->id,
                 'student_class_id' => $s->student_class_id,
                 'class_name' => optional($s->studentClass)->class_name,
+                'grade_name' => optional(optional($s->studentClass)->grade)->grade_name,
                 'teacher_name' => $teacher->full_name ?? $teacher->initials ?? null,
                 'hall_name' => optional($s->hall)->hall_name,
                 'branch_name' => optional($s->branch)->name,
