@@ -231,7 +231,7 @@
                         ['ID Card Designer', 'bi-person-badge', 'card-designer.index', ['card-designer.*'], $isSuperAdmin],
                         ['Student ID', 'bi-person-vcard', 'student-id-format.index', ['student-id-format.*'], $isSuperAdmin],
                         ['App Feedback', 'bi-chat-square-heart', 'app-feedback.index', ['app-feedback.*'], $isSuperAdmin, $newFeedback],
-                        ['System Health', 'bi-heart-pulse-fill', 'system-health.index', ['system-health.*'], $isSuperAdmin],
+                        ['System Health', 'bi-heart-pulse-fill', 'system-health.index', ['system-health.*'], $isSuperAdmin && config('services.nexora.health_page')],
                         ['Database Backup', 'bi-database-fill', 'admin.setting.index', [], $isSuperAdmin, 0, '#backup'],
                         ['Laravel Logs', 'bi-file-earmark-code', 'logs.laravel.index', ['logs.laravel.*'], $isSuperAdmin],
                     ],

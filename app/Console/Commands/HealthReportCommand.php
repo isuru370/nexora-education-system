@@ -31,6 +31,13 @@ class HealthReportCommand extends Command
             return self::SUCCESS;
         }
 
+        // the monitor site emails every institute (nexora:monitor) instead
+        if (\App\Services\System\MonitorSites::enabled()) {
+            $this->info('This is the monitor site: nexora:monitor sends the emails.');
+
+            return self::SUCCESS;
+        }
+
         if (!SystemHealthMailer::to()) {
             $this->warn('NEXORA_MONITOR_EMAIL is empty: no email sent.');
 

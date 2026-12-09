@@ -2553,6 +2553,23 @@ Route::prefix('system-health')
 
 /*
 |--------------------------------------------------------------------------
+| Nexora Monitor (monitor site only: edu.nexorait.lk/nexora-monitor)
+|--------------------------------------------------------------------------
+| Every institute on one page. Its own password (NEXORA_MONITOR_PASSWORD),
+| not a user login. Not set up = 404.
+*/
+Route::prefix('nexora-monitor')
+    ->name('nexora-monitor.')
+    ->controller(\App\Http\Controllers\Web\System\NexoraMonitorController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/login', 'login')->middleware('throttle:5,1')->name('login');
+        Route::post('/logout', 'logout')->name('logout');
+        Route::post('/send', 'send')->middleware('throttle:5,1')->name('send');
+    });
+
+/*
+|--------------------------------------------------------------------------
 | Student Display (a tablet facing the student, beside the cashier)
 |--------------------------------------------------------------------------
 | Shows the student this user scans / pays (staff app or web).

@@ -52,6 +52,11 @@ use App\Http\Controllers\Api\Teacher\TeacherTimetableController;
 |--------------------------------------------------------------------------
 */
 
+// Nexora monitor site asks this (header X-Monitor-Key; no key = 404)
+Route::get('/system-health', [\App\Http\Controllers\Api\System\SystemHealthApiController::class, 'show'])
+    ->middleware('throttle:30,1')
+    ->name('api.system-health');
+
 // 10 attempts per minute per IP (stops password guessing)
 Route::post(
     '/login',

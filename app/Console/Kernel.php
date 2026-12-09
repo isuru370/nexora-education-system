@@ -38,6 +38,18 @@ class Kernel extends ConsoleKernel
             ->everyFifteenMinutes()
             ->withoutOverlapping();
 
+        // Monitor site only (NEXORA_MONITOR_SITES, edu.nexorait.lk): every
+        // institute in one email + down / problem alerts
+        $schedule->command('nexora:monitor --email')
+            ->dailyAt('08:00')
+            ->timezone('Asia/Colombo')
+            ->when(fn () => \App\Services\System\MonitorSites::enabled());
+
+        $schedule->command('nexora:monitor --alert')
+            ->everyFiveMinutes()
+            ->withoutOverlapping()
+            ->when(fn () => \App\Services\System\MonitorSites::enabled());
+
         $schedule->command('backup:database')
             ->dailyAt('02:15')
             ->timezone('Asia/Colombo');
