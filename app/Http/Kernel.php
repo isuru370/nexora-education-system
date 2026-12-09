@@ -61,6 +61,7 @@ class Kernel extends HttpKernel
 
         // Role Based
         'role' => \App\Http\Middleware\CheckUserRole::class,
+        'display.push' => \App\Http\Middleware\PushStudentDisplay::class,
         'staff.branch' => \App\Http\Middleware\EnsureStaffBranchAccess::class,
         'feature' => \App\Http\Middleware\EnsureFeatureEnabled::class,
         'teacher.rule' => \App\Http\Middleware\TeacherAppRule::class,
