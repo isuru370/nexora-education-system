@@ -29,6 +29,9 @@ class WebProductionReadyTest extends TestCase
         'sanctum/csrf-cookie',
         'app-setup',   // help page a phone camera opens from the staff app QR
         'privacy-policy',
+        // monitor site: its own password (NEXORA_MONITOR_PASSWORD), 404 when not set up
+        'nexora-monitor',
+        'nexora-monitor/*',
     ];
 
     protected function setUp(): void
