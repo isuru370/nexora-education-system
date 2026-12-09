@@ -145,6 +145,16 @@ class NexoraMonitorTest extends TestCase
         $this->assertStringContainsString('Success Academy', $html);
     }
 
+    public function test_the_sites_list_may_have_quotes(): void
+    {
+        config(['services.nexora.monitor_sites' => '"Success Academy=https://success.test, Sigma=https://sigma.test/"']);
+
+        $this->assertSame([
+            ['name' => 'Success Academy', 'url' => 'https://success.test'],
+            ['name' => 'Sigma', 'url' => 'https://sigma.test'],
+        ], MonitorSites::sites());
+    }
+
     public function test_an_old_site_without_the_page_is_a_warning_not_down(): void
     {
         Http::fake(['*' => Http::response('Not Found', 404)]);

@@ -30,7 +30,7 @@ class MonitorSites
     {
         $sites = [];
         foreach (preg_split('/[,\n;]+/', (string) config('services.nexora.monitor_sites')) as $item) {
-            $item = trim($item);
+            $item = trim($item, " \t\r\"'");
             if ($item === '') {
                 continue;
             }
