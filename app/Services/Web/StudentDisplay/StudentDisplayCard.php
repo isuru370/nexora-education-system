@@ -15,6 +15,9 @@ use Illuminate\Support\Carbon;
  */
 class StudentDisplayCard
 {
+    /** Due months are looked for in this month and the months before (6 in all) */
+    public const DUE_MONTHS = 6;
+
     public function build(array $entry): ?array
     {
         $student = Student::query()->with('grade')->find((int) $entry['student_id']);
@@ -31,15 +34,17 @@ class StudentDisplayCard
             ->where('is_active', true)
             ->get();
 
-        // classes paid for this month (any enrollment row of the class)
-        $paidClassIds = Payment::query()
+        // months paid, per class (any enrollment row of the class), in the
+        // months the display looks at (this month and the 5 before)
+        $from = $month->copy()->subMonths(self::DUE_MONTHS - 1);
+        $paidMonths = Payment::query()
             ->join('student_class_enrollments as e', 'e.id', '=', 'payments.student_class_enrollment_id')
             ->where('payments.student_id', $student->id)
             ->where('payments.status', 'completed')
-            ->whereDate('payments.payment_month', $month->toDateString())
-            ->pluck('e.student_class_id')
-            ->map(fn ($id) => (int) $id)
-            ->unique();
+            ->whereDate('payments.payment_month', '>=', $from->toDateString())
+            ->get(['e.student_class_id', 'payments.payment_month'])
+            ->groupBy(fn ($row) => (int) $row->student_class_id)
+            ->map(fn ($rows) => $rows->map(fn ($row) => Carbon::parse($row->payment_month)->format('Y-m'))->unique()->values());
 
         // marked today: class => time
         $attendedToday = StudentAttendance::query()
@@ -49,13 +54,27 @@ class StudentDisplayCard
             ->get(['e.student_class_id', 'student_attendances.attended_at'])
             ->mapWithKeys(fn ($row) => [(int) $row->student_class_id => Carbon::parse($row->attended_at)->format('h:i A')]);
 
-        $classes = $enrollments->map(function (StudentClassEnrollment $e) use ($paidClassIds, $attendedToday) {
+        $classes = $enrollments->map(function (StudentClassEnrollment $e) use ($paidMonths, $attendedToday, $from, $month) {
             $classId = (int) $e->student_class_id;
+            $paid = $paidMonths->get($classId, collect());
+
+            // not paid months: from the enrolled month (at most 6 months back)
+            // to this month. A free card is not shown as paid or due.
+            $due = [];
+            if (!$e->is_free_card) {
+                $start = $e->enrolled_at ? Carbon::parse($e->enrolled_at)->startOfMonth()->max($from) : $from->copy();
+                for ($m = $start->copy(); $m->lte($month); $m->addMonth()) {
+                    if (!$paid->contains($m->format('Y-m'))) {
+                        $due[] = $m->format('M Y');
+                    }
+                }
+            }
 
             return [
                 'name' => $e->studentClass?->class_name ?? 'Class',
                 'category' => $e->classCategoryFee?->category?->category_name,
-                'fee' => $e->is_free_card ? 'free' : ($paidClassIds->contains($classId) ? 'paid' : 'due'),
+                'fee' => $e->is_free_card ? null : ($paid->contains($month->format('Y-m')) ? 'paid' : 'due'),
+                'due_months' => $due,
                 'attended_at' => $attendedToday[$classId] ?? null,
             ];
         })->sortBy('name')->values()->all();
@@ -90,6 +109,10 @@ class StudentDisplayCard
                 'photo' => $student->img_url ? asset('storage/' . $student->img_url) : null,
             ],
             'classes' => $classes,
+            'due' => collect($classes)->filter(fn ($c) => $c['due_months'])->map(fn ($c) => [
+                'class' => $c['name'],
+                'months' => $c['due_months'],
+            ])->values()->all(),
             'paid_now' => $paidNow,
             'paid_now_total' => number_format(collect($paidNow)->sum(fn ($p) => (float) str_replace(',', '', $p['amount'])), 2),
         ];

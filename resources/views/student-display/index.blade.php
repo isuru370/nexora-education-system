@@ -116,11 +116,14 @@
         .pill { display: inline-block; padding: .3em .8em; border-radius: 999px; font-weight: 700; font-size: .8em; }
         .pill.paid { background: rgba(34, 197, 94, .2); color: var(--green); }
         .pill.due { background: rgba(239, 68, 68, .2); color: var(--red); }
-        .pill.free { background: rgba(59, 130, 246, .2); color: var(--blue); }
         .pill.here { background: rgba(34, 197, 94, .2); color: var(--green); }
         .pill.no { color: var(--muted); }
 
         .total { display: flex; justify-content: space-between; font-size: clamp(20px, 2.6vw, 36px); font-weight: 800; padding-top: 1.2vh; border-top: 2px solid var(--line); margin-top: .6vh; }
+
+        .due-box { border-color: rgba(239, 68, 68, .55); background: rgba(239, 68, 68, .1); }
+        .due-box h2 { color: var(--red); }
+        .due-months { color: var(--red); font-weight: 700; }
 
         .bar { position: fixed; left: 0; bottom: 0; height: 6px; background: var(--blue); width: 0; }
 
@@ -188,6 +191,11 @@
             <div class="total"><span>Total</span><span id="s-paid-total"></span></div>
         </div>
 
+        <div class="box due-box" id="s-due-box" style="display:none">
+            <h2>Payment due</h2>
+            <table id="s-due"></table>
+        </div>
+
         <div class="box">
             <h2>Classes - <span id="s-month"></span></h2>
             <table id="s-classes"></table>
@@ -243,7 +251,11 @@
             $('s-paid').innerHTML = paid.map((p) => `<tr><td>${esc(p.class)}</td><td class="cat">${esc(p.month)}</td><td class="right-cell">Rs. ${esc(p.amount)}</td></tr>`).join('');
             $('s-paid-total').textContent = 'Rs. ' + card.paid_now_total;
 
-            const fee = { paid: '<span class="pill paid">✔ Paid</span>', due: '<span class="pill due">✖ Due</span>', free: '<span class="pill free">Free card</span>' };
+            const due = card.due || [];
+            $('s-due-box').style.display = due.length ? '' : 'none';
+            $('s-due').innerHTML = due.map((d) => `<tr><td>${esc(d.class)}</td><td class="right-cell due-months">${d.months.map(esc).join(', ')}</td></tr>`).join('');
+
+            const fee = { paid: '<span class="pill paid">✔ Paid</span>', due: '<span class="pill due">✖ Due</span>' };
             $('s-classes').innerHTML = (card.classes || []).map((c) => `<tr>
                 <td>${esc(c.name)}${c.category ? `<div class="cat">${esc(c.category)}</div>` : ''}</td>
                 <td class="right-cell">${c.attended_at ? `<span class="pill here">Present ${esc(c.attended_at)}</span>` : ''}</td>

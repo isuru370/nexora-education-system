@@ -57,6 +57,10 @@ class StudentDisplayTest extends TestCase
         $this->assertSame('A. Silva', $data['card']['student']['name']);
         $this->assertSame('S1', $data['card']['student']['code']);
         $this->assertSame('due', $data['card']['classes'][0]['fee']);
+        // not paid months of the last 6 (October was paid)
+        $this->assertContains(now()->format('M Y'), $data['card']['classes'][0]['due_months']);
+        $this->assertNotContains('Oct 2026', $data['card']['classes'][0]['due_months']);
+        $this->assertSame('Maths 10 CMB', $data['card']['due'][0]['class']);
         $this->assertArrayNotHasKey('guardian_mobile', $data['card']['student']);
         $this->assertStringNotContainsString('0771234567', json_encode($data));
 
@@ -75,6 +79,7 @@ class StudentDisplayTest extends TestCase
 
         $paid = $this->feed($cashier, $data['seq']);
         $this->assertSame('payment', $paid['card']['event']);
+        $this->assertNotContains(now()->format('M Y'), $paid['card']['classes'][0]['due_months']);
         $this->assertSame('paid', $paid['card']['classes'][0]['fee']);
         $this->assertCount(1, $paid['card']['paid_now']);
         $this->assertSame('2,000.00', $paid['card']['paid_now_total']);
@@ -90,6 +95,18 @@ class StudentDisplayTest extends TestCase
 
         $this->actingAs($cashier)->postJson(route('new-payment.read'), ['code' => 'S2'])->assertOk();
         $this->assertSame('B. Perera', $this->feed($cashier)['card']['student']['name']);
+    }
+
+    public function test_a_free_card_is_not_shown_as_paid_or_due(): void
+    {
+        DB::table('student_class_enrollments')->where('id', $this->inst['e1'])->update(['is_free_card' => 1]);
+        StudentDisplay::push($this->inst['cashier']->id, $this->inst['s1'], StudentDisplay::ATTENDANCE, 'Attendance marked.');
+
+        $card = $this->feed($this->inst['cashier'])['card'];
+        $this->assertNull($card['classes'][0]['fee']);
+        $this->assertSame([], $card['classes'][0]['due_months']);
+        $this->assertSame([], $card['due']);
+        $this->assertStringNotContainsString('Free card', $this->actingAs($this->inst['cashier'])->get(route('student-display.index'))->getContent());
     }
 
     public function test_attendance_marked_today_and_an_old_student_is_not_shown(): void
