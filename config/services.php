@@ -96,6 +96,23 @@ return [
 
         // Staff app "Send Feedback" is emailed here (empty = do not email)
         'feedback_email' => env('NEXORA_FEEDBACK_EMAIL', 'info@nexorait.lk'),
+
+        // System Health emails (empty = no emails). Set it on the monitor
+        // site (edu.nexorait.lk) only: one email for all institutes.
+        'monitor_email' => env('NEXORA_MONITOR_EMAIL', ''),
+
+        // Super Admin > System Health page (off on the public demo site)
+        'health_page' => (bool) env('NEXORA_HEALTH_PAGE', true),
+
+        // The same secret on every institute: /api/system-health answers
+        // only with it (empty = 404)
+        'monitor_key' => env('NEXORA_MONITOR_KEY', ''),
+
+        // Monitor site only (edu.nexorait.lk/nexora-monitor):
+        // its own password (not a user login) and the institutes to watch,
+        // "Success Academy=https://successedu.nexorait.lk, Sigma=https://..."
+        'monitor_password' => env('NEXORA_MONITOR_PASSWORD', ''),
+        'monitor_sites' => env('NEXORA_MONITOR_SITES', ''),
     ],
 
     'firebase' => [

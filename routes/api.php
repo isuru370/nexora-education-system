@@ -52,6 +52,11 @@ use App\Http\Controllers\Api\Teacher\TeacherTimetableController;
 |--------------------------------------------------------------------------
 */
 
+// Nexora monitor site asks this (header X-Monitor-Key; no key = 404)
+Route::get('/system-health', [\App\Http\Controllers\Api\System\SystemHealthApiController::class, 'show'])
+    ->middleware('throttle:30,1')
+    ->name('api.system-health');
+
 // 10 attempts per minute per IP (stops password guessing)
 Route::post(
     '/login',
@@ -230,7 +235,7 @@ Route::middleware([
     Route::post(
         '/payments/read',
         [StudentPaymentReadController::class, 'read']
-    )->name('api.payments.read');
+    )->middleware('display.push:scan')->name('api.payments.read');
 
 
 
@@ -297,7 +302,7 @@ Route::middleware([
             Route::post(
                 '/read',
                 [PaymentController::class, 'read']
-            )->name('read');
+            )->middleware('display.push:scan')->name('read');
 
 
             /*
@@ -309,7 +314,7 @@ Route::middleware([
             Route::post(
                 '/pay',
                 [PaymentController::class, 'pay']
-            )->name('pay');
+            )->middleware('display.push:payment')->name('pay');
 
 
             /*
@@ -325,7 +330,7 @@ Route::middleware([
             Route::post(
                 '/bulk-pay',
                 [PaymentController::class, 'bulkPay']
-            )->name('bulk-pay');
+            )->middleware('display.push:payment')->name('bulk-pay');
 
             // One class + month: attendance, fee after Payment Rules, tute
             Route::post(
@@ -383,7 +388,7 @@ Route::middleware([
     Route::post(
         '/attendance/read',
         [StudentAttendanceReadController::class, 'read']
-    )->name('api.attendance.read');
+    )->middleware('display.push:scan')->name('api.attendance.read');
 
     // old version of attendance scan
     Route::post(
@@ -397,7 +402,7 @@ Route::middleware([
     Route::post(
         '/new-attendance/scan',
         [AttendanceController::class, 'scan']
-    )->name('api.new-attendance.scan');
+    )->middleware('display.push:attendance')->name('api.new-attendance.scan');
 
 
     Route::post(

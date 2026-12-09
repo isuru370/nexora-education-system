@@ -135,6 +135,13 @@ class CreateDatabaseBackup extends Command
                 'Database backup failed.'
             );
 
+            // System Health: email the failure now (not at 8 AM)
+            try {
+                app(\App\Services\System\SystemHealthMailer::class)->alertProblems();
+            } catch (\Throwable $mailError) {
+                Log::warning('Backup failure alert email failed', ['error' => $mailError->getMessage()]);
+            }
+
             $this->error(
                 $e->getMessage()
             );
