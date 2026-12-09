@@ -298,7 +298,7 @@
                                         </td>
                                         <td>
                                             <a href="{{ route('class-schedules.show', $class['id']) }}" class="cell-title">{{ $class['class_name'] }}</a>
-                                            <div class="cell-sub">{{ $class['category'] }} · {{ $class['teacher'] }}</div>
+                                            <div class="cell-sub">@if ($class['grade'] !== '-'){{ ctype_digit((string) $class['grade']) ? 'Grade ' . $class['grade'] : $class['grade'] }} · @endif{{ $class['category'] }} · {{ $class['teacher'] }}</div>
                                         </td>
                                         <td>{{ $class['hall'] }}</td>
                                         <td>
