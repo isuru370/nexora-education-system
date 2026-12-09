@@ -52,6 +52,10 @@ return [
         'file' => [
             'driver' => 'file',
             'path' => storage_path('framework/cache/data'),
+            // The scheduler / terminal run as root and the site as www-data:
+            // cache folders and files any of them makes stay writable for the
+            // other (a root-owned cache folder stopped pages with a 500).
+            'permission' => 0777,
         ],
 
         'memcached' => [

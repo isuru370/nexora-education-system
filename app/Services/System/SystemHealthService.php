@@ -138,9 +138,19 @@ class SystemHealthService
             }
         }
 
-        foreach (glob(base_path('bootstrap/cache/*.php')) ?: [] as $file) {
-            if (!is_writable($file)) {
-                $bad[] = str_replace(base_path() . '/', '', $file);
+        // cache folders (data/ab and data/ab/cd): the site writes new cache
+        // files in them; a root-owned one (made by the scheduler or the
+        // terminal) gives a 500. bootstrap/cache/*.php made by root are fine:
+        // the site only reads them.
+        $checked = 0;
+        foreach (glob(storage_path('framework/cache/data/*'), GLOB_ONLYDIR) ?: [] as $dir) {
+            foreach (array_merge([$dir], glob($dir . '/*', GLOB_ONLYDIR) ?: []) as $sub) {
+                if (++$checked > 20000) {
+                    break 2;
+                }
+                if (!is_writable($sub)) {
+                    $bad[] = str_replace(base_path() . '/', '', $sub);
+                }
             }
         }
 
