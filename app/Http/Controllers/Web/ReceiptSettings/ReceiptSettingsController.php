@@ -30,13 +30,17 @@ class ReceiptSettingsController extends Controller
 
         $validated = $request->validate($rules + [
             'footer' => ['nullable', 'string', 'max:' . ReceiptRules::FOOTER_MAX],
+            'title' => ['nullable', 'string', 'max:' . ReceiptRules::TITLE_MAX],
+            'no_margin' => ['nullable', 'boolean'],
         ]);
 
         ReceiptRules::save(
             collect(ReceiptRules::FIELDS)->keys()
                 ->mapWithKeys(fn ($name) => [$name => (bool) ($validated[$name] ?? false)])
                 ->all(),
-            $validated['footer'] ?? null
+            $validated['footer'] ?? null,
+            $validated['title'] ?? '',
+            (bool) ($validated['no_margin'] ?? false)
         );
 
         return redirect()->route('admin.setting.receipt')->with('success', 'Receipt settings saved.');

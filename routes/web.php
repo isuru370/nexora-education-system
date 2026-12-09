@@ -2537,6 +2537,52 @@ Route::middleware([
 |--------------------------------------------------------------------------
 */
 
+/*
+|--------------------------------------------------------------------------
+| System Health (Super Admin): checks, backups, report email
+|--------------------------------------------------------------------------
+*/
+Route::prefix('system-health')
+    ->name('system-health.')
+    ->controller(\App\Http\Controllers\Web\System\SystemHealthController::class)
+    ->middleware(['auth', 'user.active', 'role:SUPER_ADMIN'])
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/send', 'send')->middleware('throttle:5,1')->name('send');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Nexora Monitor (monitor site only: edu.nexorait.lk/nexora-monitor)
+|--------------------------------------------------------------------------
+| Every institute on one page. Its own password (NEXORA_MONITOR_PASSWORD),
+| not a user login. Not set up = 404.
+*/
+Route::prefix('nexora-monitor')
+    ->name('nexora-monitor.')
+    ->controller(\App\Http\Controllers\Web\System\NexoraMonitorController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/login', 'login')->middleware('throttle:5,1')->name('login');
+        Route::post('/logout', 'logout')->name('logout');
+        Route::post('/send', 'send')->middleware('throttle:5,1')->name('send');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Student Display (a tablet facing the student, beside the cashier)
+|--------------------------------------------------------------------------
+| Shows the student this user scans / pays (staff app or web).
+*/
+Route::prefix('display')
+    ->name('student-display.')
+    ->controller(\App\Http\Controllers\Web\StudentDisplay\StudentDisplayController::class)
+    ->middleware(['auth', 'user.active', 'role:ADMIN,BRANCH_ADMIN,USER'])
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/feed', 'feed')->name('feed');
+    });
+
 Route::prefix('new-payment')
     ->name('new-payment.')
     ->controller(PaymentController::class)
@@ -2549,14 +2595,17 @@ Route::prefix('new-payment')
 
         // Read student payment information (POST + CSRF)
         Route::post('read', 'read')
+            ->middleware('display.push:scan')
             ->name('read');
 
         // Store one payment
         Route::post('pay', 'pay')
+            ->middleware('display.push:payment')
             ->name('pay');
 
         // Store multiple payments
         Route::post('bulk-pay', 'bulkPay')
+            ->middleware('display.push:payment')
             ->name('bulk-pay');
 
         // One class + month: attendance, fee after Payment Rules, tute
@@ -2702,6 +2751,7 @@ Route::prefix('new-attendance')
             ->name('index');
 
         Route::post('/scan', 'scan')
+            ->middleware('display.push:attendance')
             ->name('scan');
     });
 
@@ -2719,6 +2769,7 @@ Route::prefix('new-attendance')
             ->name('index');
 
         Route::post('/scan', 'scan')
+            ->middleware('display.push:attendance')
             ->name('scan');
     });
 
