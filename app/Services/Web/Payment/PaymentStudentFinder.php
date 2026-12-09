@@ -4,6 +4,7 @@ namespace App\Services\Web\Payment;
 
 use App\Models\Student;
 use App\Models\StudentClassEnrollment;
+use App\Support\PromotedEnrollments;
 use Illuminate\Database\Eloquent\Collection;
 
 class PaymentStudentFinder
@@ -85,7 +86,24 @@ class PaymentStudentFinder
 
                 'classCategoryFeeOption',
             ])
-            ->get();
+            ->get()
+            // a promoted class's old place: months before the promotion can still be paid
+            ->concat(PromotedEnrollments::forStudent($student->id, $this->enrollmentRelations()))
+            ->values();
+    }
+
+    private function enrollmentRelations(): array
+    {
+        return [
+            'studentClass.teacher',
+            'studentClass.subject',
+            'studentClass.grade',
+            'studentClass.schedulePatterns' => function ($query) {
+                $query->where('is_active', true)->with('hall');
+            },
+            'classCategoryFee.category',
+            'classCategoryFeeOption',
+        ];
     }
 
     /**
@@ -95,10 +113,9 @@ class PaymentStudentFinder
         Student $student,
         int $enrollmentId
     ): ?StudentClassEnrollment {
-        return StudentClassEnrollment::query()
+        $enrollment = StudentClassEnrollment::query()
             ->where('id', $enrollmentId)
             ->where('student_id', $student->id)
-            ->where('is_active', true)
             ->with([
                 'branch',  
                 'studentClass.teacher',
@@ -111,5 +128,16 @@ class PaymentStudentFinder
                 'classCategoryFeeOption',
             ])
             ->first();
+
+        if (!$enrollment) {
+            return null;
+        }
+
+        // inactive: only the old place of a promoted class (its earlier months)
+        if (!$enrollment->is_active && PromotedEnrollments::payableBefore($enrollment) === null) {
+            return null;
+        }
+
+        return $enrollment;
     }
 }

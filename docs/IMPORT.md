@@ -208,3 +208,22 @@ php artisan nexora:import-schedules /path/sessions.csv --attendance=/path/attend
 2. Run the imports again in the same order - each one only adds what is new (students, enrollments, payments,
    teacher payments). Check that the payments check says `All months match`.
 3. Start using the new system.
+
+## From the first Nexora system (one branch)
+
+An institute still on the first Nexora system (no branches, the class fee on
+`class_category_fees.fee`) moves with one command. The old database is read
+through the `legacy` connection, read only; the old IDs are kept.
+
+1. New system deployed and seeded (`php artisan nexora:deploy`), nothing else entered.
+2. In the new app's environment: `LEGACY_DB_HOST`, `LEGACY_DB_PORT`, `LEGACY_DB_DATABASE`,
+   `LEGACY_DB_USERNAME`, `LEGACY_DB_PASSWORD` (a read-only user is enough). Redeploy.
+3. `php artisan nexora:import-nexora-v1 --dry-run` - does it all, shows the counts, undoes it.
+4. `php artisan nexora:import-nexora-v1` - the same, kept. Card mode becomes "temporary".
+5. Copy the old `storage/app/public/uploads` folder (student and quick photos) into the new app.
+6. Remove the `LEGACY_DB_*` settings.
+
+Class days from `--drop-from` (default 2027-01-01) and the weekly timetables that
+start then are left out. Days before `--today`: "ongoing" -> completed,
+"scheduled" -> cancelled ("No attendance was marked."). Classes whose last 8 days
+were cancelled are stopped that night (Stopped Classes): reactivate them there.

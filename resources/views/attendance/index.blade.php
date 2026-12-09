@@ -660,7 +660,7 @@
                 const paymentHtml = lastPayment
                     ? `
                 <div class="tw:font-bold!">${formatMoney(lastPayment.amount)}</div>
-                <small class="tw:text-(color:--nx-muted)! tw:block!">Month: ${escapeHtml(lastPayment.payment_month)}</small>
+                <small class="tw:text-(color:--nx-muted)! tw:block!">Month: ${escapeHtml(lastPayment.payment_month)}${lastPayment.previous_class ? ' (previous class: ' + escapeHtml(lastPayment.previous_class) + ')' : ''}</small>
                 <small class="tw:text-bs-info! tw:block!">Paid: ${escapeHtml(lastPayment.paid_at)}</small>
             `
                     : '<span class="nx-badge nx-badge-red">No Payment Yet</span>';

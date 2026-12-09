@@ -111,6 +111,7 @@
                         ['Attendance', 'bi-person-check-fill', 'new-attendance.index', ['new-attendance.*'], $canAttendance],
                         ['Payments', 'bi-credit-card-fill', 'new-payment.index', ['new-payment.*'], $canPayments],
                         ['Payments History', 'bi-piggy-bank-fill', 'payments.index', ['payments.*'], $canPaymentHistory],
+                        ['Student Display', 'bi-tv-fill', 'student-display.index', ['student-display.*'], $canPayments],
                         ['Timetable', 'bi-calendar3', 'class-time-table.weekly', ['class-time-table.*'], $canTimetable],
                     ],
                 ],
@@ -145,6 +146,7 @@
                     'items' => [
                         ['Classes', 'bi-book-fill', 'student-classes.index', ['student-classes.*'], $canStudentClasses],
                         ['Class Schedule', 'bi-calendar-event-fill', 'class-schedules.index', ['class-schedules.index', 'class-schedules.create', 'class-schedules.edit', 'class-schedules.show'], $canClassSchedules],
+                        ['Stopped Classes', 'bi-pause-circle', 'stopped-classes.index', ['stopped-classes.*'], $isBranchAdmin],
                         ['Change Timetable', 'bi-calendar2-range', 'class-schedules.timetable', ['class-schedules.timetable'], $isBranchAdmin],
                         ['Promote Class', 'bi-arrow-up-circle-fill', 'class-promotions.index', ['class-promotions.*'], $isBranchAdmin],
                         ['Student Class Mgmt', 'bi-person-workspace', 'student-class-management.index', ['student-class-management.*'], $canStudentClassManagement],
@@ -229,6 +231,7 @@
                         ['ID Card Designer', 'bi-person-badge', 'card-designer.index', ['card-designer.*'], $isSuperAdmin],
                         ['Student ID', 'bi-person-vcard', 'student-id-format.index', ['student-id-format.*'], $isSuperAdmin],
                         ['App Feedback', 'bi-chat-square-heart', 'app-feedback.index', ['app-feedback.*'], $isSuperAdmin, $newFeedback],
+                        ['System Health', 'bi-heart-pulse-fill', 'system-health.index', ['system-health.*'], $isSuperAdmin && config('services.nexora.health_page')],
                         ['Database Backup', 'bi-database-fill', 'admin.setting.index', [], $isSuperAdmin, 0, '#backup'],
                         ['Laravel Logs', 'bi-file-earmark-code', 'logs.laravel.index', ['logs.laravel.*'], $isSuperAdmin],
                     ],

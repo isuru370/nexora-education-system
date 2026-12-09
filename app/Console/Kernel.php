@@ -23,6 +23,33 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('disable:expired-students')->dailyAt('00:00');
 
+        // System Health: "the scheduler is running" + daily report + alerts
+        $schedule->call(fn () => \Illuminate\Support\Facades\Cache::put(
+            \App\Services\System\SystemHealthService::HEARTBEAT_KEY,
+            now()->toIso8601String(),
+            now()->addDays(2)
+        ))->everyMinute()->name('nexora:scheduler-heartbeat');
+
+        $schedule->command('nexora:health --email')
+            ->dailyAt('08:00')
+            ->timezone('Asia/Colombo');
+
+        $schedule->command('nexora:health --alert')
+            ->everyFifteenMinutes()
+            ->withoutOverlapping();
+
+        // Monitor site only (NEXORA_MONITOR_SITES, edu.nexorait.lk): every
+        // institute in one email + down / problem alerts
+        $schedule->command('nexora:monitor --email')
+            ->dailyAt('08:00')
+            ->timezone('Asia/Colombo')
+            ->when(fn () => \App\Services\System\MonitorSites::enabled());
+
+        $schedule->command('nexora:monitor --alert')
+            ->everyFiveMinutes()
+            ->withoutOverlapping()
+            ->when(fn () => \App\Services\System\MonitorSites::enabled());
+
         $schedule->command('backup:database')
             ->dailyAt('02:15')
             ->timezone('Asia/Colombo');
@@ -35,6 +62,13 @@ class Kernel extends ConsoleKernel
         // students can still be marked and evening classes are not closed early.
         $schedule->command('class-schedules:complete-finished')
             ->everyFifteenMinutes()
+            ->withoutOverlapping();
+
+        // A class whose last 8 class days in a row were cancelled is stopped
+        // (Academic > Stopped Classes, where it can be made active again)
+        $schedule->command('classes:stop-cancelled')
+            ->dailyAt('01:10')
+            ->timezone('Asia/Colombo')
             ->withoutOverlapping();
 
         // Courses (does nothing when the "courses" feature is off)

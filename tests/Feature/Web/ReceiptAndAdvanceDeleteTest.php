@@ -68,6 +68,35 @@ class ReceiptAndAdvanceDeleteTest extends TestCase
             ->assertOk()->assertSee('window.NX_RECEIPT', false)->assertSee('"teacher":false', false);
     }
 
+    public function test_receipt_title_and_side_margin_are_set_per_institute(): void
+    {
+        $all = ReceiptRules::all();
+        $this->assertSame('PAYMENT RECEIPT', $all['title']);
+        $this->assertFalse($all['no_margin']);
+
+        $form = array_fill_keys(array_keys(ReceiptRules::FIELDS), '1');
+        $form['title'] = 'Payment Slip';
+        $form['institute_name'] = '0';
+        $form['no_margin'] = '1';
+
+        $this->actingAs($this->inst['admin'])->put(route('admin.setting.receipt.update'), $form)
+            ->assertRedirect(route('admin.setting.receipt'));
+
+        $all = ReceiptRules::all();
+        $this->assertSame('PAYMENT SLIP', $all['title']);
+        $this->assertTrue($all['no_margin']);
+
+        $this->actingAs($this->inst['cashier'])->get(route('new-payment.index'))
+            ->assertOk()->assertSee('"title":"PAYMENT SLIP"', false)->assertSee('"institute_name":false', false)->assertSee('"no_margin":true', false);
+
+        // empty title = back to PAYMENT RECEIPT
+        $form['title'] = '';
+        $form['no_margin'] = '0';
+        $this->actingAs($this->inst['admin'])->put(route('admin.setting.receipt.update'), $form);
+        $this->assertSame('PAYMENT RECEIPT', ReceiptRules::all()['title']);
+        $this->assertFalse(ReceiptRules::all()['no_margin']);
+    }
+
     public function test_only_admin_can_change_receipt_settings(): void
     {
         $this->actingAs($this->inst['cashier'])->get(route('admin.setting.receipt'))->assertForbidden();
