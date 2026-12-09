@@ -23,6 +23,21 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('disable:expired-students')->dailyAt('00:00');
 
+        // System Health: "the scheduler is running" + daily report + alerts
+        $schedule->call(fn () => \Illuminate\Support\Facades\Cache::put(
+            \App\Services\System\SystemHealthService::HEARTBEAT_KEY,
+            now()->toIso8601String(),
+            now()->addDays(2)
+        ))->everyMinute()->name('nexora:scheduler-heartbeat');
+
+        $schedule->command('nexora:health --email')
+            ->dailyAt('08:00')
+            ->timezone('Asia/Colombo');
+
+        $schedule->command('nexora:health --alert')
+            ->everyFifteenMinutes()
+            ->withoutOverlapping();
+
         $schedule->command('backup:database')
             ->dailyAt('02:15')
             ->timezone('Asia/Colombo');

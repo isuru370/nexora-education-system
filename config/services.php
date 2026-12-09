@@ -96,6 +96,9 @@ return [
 
         // Staff app "Send Feedback" is emailed here (empty = do not email)
         'feedback_email' => env('NEXORA_FEEDBACK_EMAIL', 'info@nexorait.lk'),
+
+        // System Health: daily report (8:00 AM) + problem alerts (empty = no emails)
+        'monitor_email' => env('NEXORA_MONITOR_EMAIL', env('NEXORA_FEEDBACK_EMAIL', 'info@nexorait.lk')),
     ],
 
     'firebase' => [
