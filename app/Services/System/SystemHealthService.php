@@ -34,7 +34,7 @@ class SystemHealthService
             $this->guard('folders', 'Storage folders writable', fn () => $this->folders()),
             $this->guard('disk', 'Server disk', fn () => $this->disk()),
             $this->guard('memory', 'Server RAM', fn () => $this->memory()),
-            $this->guard('load', 'Server CPU load', fn () => $this->load()),
+            $this->guard('load', 'Server CPU', fn () => $this->load()),
             $this->guard('database', 'Database', fn () => $this->database()),
             $this->guard('errors', 'Errors in the log (24 hours)', fn () => $this->logErrors()),
             $this->guard('failed_jobs', 'Failed background jobs (24 hours)', fn () => $this->failedJobs()),
@@ -189,17 +189,46 @@ class SystemHealthService
         return [$used >= 95 ? self::FAIL : ($used >= 90 ? self::WARN : self::OK), "{$used}% used (" . $this->bytes($available) . ' free of ' . $this->bytes($total) . ')', null];
     }
 
+    /**
+     * How busy the CPU really is (measured for half a second). The load
+     * average alone is not used: with many containers (Docker health checks
+     * start short processes all the time) it is high while the CPU is idle.
+     */
     private function load(): array
     {
+        $cores = max(1, (int) preg_match_all('/^processor/m', (string) @file_get_contents('/proc/cpuinfo')));
         $load = function_exists('sys_getloadavg') ? sys_getloadavg() : false;
-        if (!$load) {
-            return [self::OK, 'Unknown', null];
+        $loadText = $load ? ' · load ' . round($load[1], 2) . " on {$cores} cores" : '';
+
+        $first = $this->cpuTimes();
+        usleep(500000);
+        $second = $this->cpuTimes();
+
+        if (!$first || !$second || $second['total'] <= $first['total']) {
+            return [self::OK, 'Unknown' . $loadText, null];
         }
 
-        $cores = max(1, (int) preg_match_all('/^processor/m', (string) @file_get_contents('/proc/cpuinfo')));
-        $avg = round($load[1], 2); // 5 minutes
+        $busy = (int) round(100 * (1 - ($second['idle'] - $first['idle']) / ($second['total'] - $first['total'])));
+        $busy = max(0, min(100, $busy));
 
-        return [$avg >= $cores * 2 ? self::FAIL : ($avg >= $cores ? self::WARN : self::OK), "{$avg} (5 min) on {$cores} cores", null];
+        return [$busy >= 95 ? self::FAIL : ($busy >= 85 ? self::WARN : self::OK), "{$busy}% busy" . $loadText, null];
+    }
+
+    /** @return array{idle:int, total:int}|null  from the first line of /proc/stat */
+    private function cpuTimes(): ?array
+    {
+        $line = strtok((string) @file_get_contents('/proc/stat'), "\n");
+        if (!$line || !str_starts_with($line, 'cpu ')) {
+            return null;
+        }
+
+        $v = array_map('intval', array_slice(preg_split('/\s+/', trim($line)), 1, 8));
+        if (count($v) < 5) {
+            return null;
+        }
+
+        // user nice system idle iowait irq softirq steal
+        return ['idle' => $v[3] + $v[4], 'total' => array_sum($v)];
     }
 
     private function database(): array
