@@ -31,6 +31,7 @@
 @endpush
 
 @section('content')
+    <div class="dashboard-page">
     @php
         $label = ['ok' => 'All good', 'warn' => 'Needs a look', 'fail' => 'Problem'];
         $icon = ['ok' => 'bi-check-circle-fill', 'warn' => 'bi-exclamation-triangle-fill', 'fail' => 'bi-x-octagon-fill'];
@@ -148,4 +149,5 @@
     </div>
 
     <p class="sh-muted">PHP {{ $health['app']['php'] }} &middot; Laravel {{ $health['app']['laravel'] }} &middot; {{ $health['app']['env'] }}</p>
+    </div>
 @endsection
