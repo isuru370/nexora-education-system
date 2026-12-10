@@ -39,6 +39,9 @@ return [
         'api_key' => env('SMS_API_KEY'),
         'sender_id' => env('SMS_SENDER_ID'),
 
+        // Bulk SMS page: the price of one SMS (Rs.)
+        'price' => (float) env('SMS_PRICE', 0.70),
+
         // One SMS to the parent on registration (admission + portal login)
         'registration_sms' => env('SMS_ON_REGISTRATION', true),
     ],
