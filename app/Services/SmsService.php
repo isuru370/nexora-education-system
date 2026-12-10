@@ -112,15 +112,15 @@ class SmsService
     /**
      * Send single SMS
      */
-    public function sendSms(string $recipient, string $message): array
+    public function sendSms(string $recipient, string $message, bool $asTyped = false): array
     {
-        return $this->send([$this->formatNumber($recipient)], $message, 15);
+        return $this->send([$this->formatNumber($recipient)], $message, 15, $asTyped);
     }
 
     /**
      * Send bulk SMS
      */
-    public function sendBulkSms(array $numbers, string $message): array
+    public function sendBulkSms(array $numbers, string $message, bool $asTyped = false): array
     {
         $formatted = array_values(array_filter(array_map(
             fn ($number) => $this->formatNumber((string) $number),
@@ -131,7 +131,21 @@ class SmsService
             return $this->result(false, null, 207, null, null, null, 'No contact numbers.');
         }
 
-        return $this->send($formatted, $message, 30);
+        return $this->send($formatted, $message, 30, $asTyped);
+    }
+
+    /** A number as the provider gets it (94XXXXXXXXX), or '' when it is not a Sri Lankan mobile */
+    public static function mobile(?string $number): string
+    {
+        $number = preg_replace('/\D+/', '', trim((string) $number)) ?? '';
+
+        if (str_starts_with($number, '0')) {
+            $number = '94' . substr($number, 1);
+        } elseif (strlen($number) === 9 && str_starts_with($number, '7')) {
+            $number = '94' . $number;
+        }
+
+        return preg_match('/^947\d{8}$/', $number) ? $number : '';
     }
 
     /**
@@ -183,10 +197,11 @@ class SmsService
     /* ------------------------------------------------------------------ */
 
     /** @param  array<int, string>  $numbers */
-    protected function send(array $numbers, string $message, int $timeout): array
+    protected function send(array $numbers, string $message, int $timeout, bool $asTyped = false): array
     {
-        // English SMS only: 160 characters per SMS (Sinhala / Tamil would be 70)
-        $message = SmsText::english($message);
+        // English SMS only: 160 characters per SMS (Sinhala / Tamil would be 70).
+        // $asTyped (Bulk SMS): the text as the admin typed it, Sinhala too.
+        $message = $asTyped ? SmsText::clean($message) : SmsText::english($message);
 
         try {
             if ($this->provider === self::SENDLK) {
@@ -194,8 +209,8 @@ class SmsService
                 $response = $this->sendLk()->asJson()->timeout($timeout)->post("{$this->baseUrl}/sms/send", [
                     'recipient' => implode(',', $numbers),
                     'sender_id' => $this->senderId,
-                    // Required by send.lk: always plain (English)
-                    'type' => 'plain',
+                    // Required by send.lk: plain (English), unicode for Sinhala / Tamil
+                    'type' => $asTyped && SmsText::isUnicode($message) ? 'unicode' : 'plain',
                     'message' => $message,
                 ]);
 

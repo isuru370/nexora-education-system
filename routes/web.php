@@ -2539,6 +2539,24 @@ Route::middleware([
 
 /*
 |--------------------------------------------------------------------------
+| Bulk SMS (feature bulk_sms, Admin): one message to guardians, with the cost
+|--------------------------------------------------------------------------
+*/
+Route::prefix('bulk-sms')
+    ->name('bulk-sms.')
+    ->controller(\App\Http\Controllers\Web\BulkSms\BulkSmsController::class)
+    ->middleware(['auth', 'user.active', 'feature:bulk_sms', 'role:ADMIN'])
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/preview', 'preview')->name('preview');
+        Route::get('/balance', 'balance')->name('balance');
+        Route::get('/history', 'history')->name('history');
+        Route::post('/test', 'test')->middleware('throttle:10,1')->name('test');
+        Route::post('/send', 'send')->middleware('throttle:5,1')->name('send');
+    });
+
+/*
+|--------------------------------------------------------------------------
 | System Health (Super Admin): checks, backups, report email
 |--------------------------------------------------------------------------
 */
