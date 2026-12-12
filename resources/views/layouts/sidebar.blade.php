@@ -95,6 +95,7 @@
             */
             $hasCourses = \App\Support\Features::enabled('courses');
             $hasWelfare = \App\Support\Features::enabled('welfare');
+            $hasBulkSms = \App\Support\Features::enabled('bulk_sms');
 
             $newFeedback = 0;
             if ($isSuperAdmin && \Illuminate\Support\Facades\Schema::hasTable('app_feedback')) {
@@ -216,6 +217,7 @@
                         ['System Users', 'bi-people-fill', 'admin.system-users.index', ['admin.system-users.*'], $canSystemUsers],
                         ['Users', 'bi-person-circle', 'admin.users.index', ['admin.users.*'], $canUsers],
                         ['Close Batch (Grade)', 'bi-archive-fill', 'close-grade.index', ['close-grade.*'], $isAdmin],
+                        ['Bulk SMS', 'bi-chat-dots-fill', 'bulk-sms.index', ['bulk-sms.*'], $hasBulkSms && $isAdmin],
                         ['Staff App QR', 'bi-qr-code', 'app-setup.index', ['app-setup.*'], $isAdmin],
                         ['Activities', 'bi-clock-history', 'admin.activity-logs.index', ['admin.activity-logs.*'], $canActivityLogs],
                         ['Settings', 'bi-sliders2', 'admin.setting.index', ['admin.setting.*'], $isAdmin],
