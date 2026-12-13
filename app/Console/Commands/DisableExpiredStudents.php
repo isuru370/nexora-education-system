@@ -13,12 +13,20 @@ class DisableExpiredStudents extends Command
 {
     protected $signature = 'disable:expired-students';
 
-    protected $description = 'Disable students with no attendance for the last 2 months';
+    protected $description = 'Disable students with no attendance for the last N months (Auto-disabled Students setting, default 2; can be off)';
 
     public function handle(StudentAutoDisableService $service)
     {
+        // Students > Auto-disabled Students: on / off, and after how many months
+        if (!\App\Support\StudentAutoDisableRule::enabled()) {
+            $this->info('Auto-disable is off for this institute. Nobody was disabled.');
+
+            return ConsoleCommand::SUCCESS;
+        }
+
+        // (named "two months" from when it was always 2; now the setting)
         $twoMonthsAgo = Carbon::now()
-            ->subMonths(2)
+            ->subMonths(\App\Support\StudentAutoDisableRule::months())
             ->startOfDay();
 
         /*

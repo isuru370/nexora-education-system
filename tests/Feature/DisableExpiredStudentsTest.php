@@ -101,6 +101,40 @@ class DisableExpiredStudentsTest extends TestCase
         $this->assertSame(0, (int) DB::table('students')->where('id', $this->inst['s3'])->value('is_active'));
     }
 
+    public function test_the_admin_can_turn_it_off_or_choose_the_months(): void
+    {
+        Carbon::setTestNow('2026-11-04 00:00:00');
+        $this->buildInstitute();
+        $this->systemUsedSince('2026-06-01');
+        DB::table('student_class_enrollments')->where('id', $this->inst['e3'])
+            ->update(['created_at' => '2026-05-01 10:00:00']);
+
+        // a cashier cannot change it
+        $this->actingAs($this->inst['cashier'])->post(route('auto-disabled-students.settings'), ['on' => 0, 'months' => 2])->assertForbidden();
+
+        // OFF: nobody disabled
+        $this->actingAs($this->inst['admin'])->post(route('auto-disabled-students.settings'), ['on' => 0, 'months' => 2])
+            ->assertSessionHas('success');
+        $this->assertFalse(\App\Support\StudentAutoDisableRule::enabled());
+        $this->artisan('disable:expired-students')->expectsOutputToContain('off')->assertExitCode(0);
+        $this->assertSame(1, (int) DB::table('students')->where('id', $this->inst['s3'])->value('is_active'));
+        $this->actingAs($this->inst['admin'])->get(route('auto-disabled-students.index'))->assertSee('Auto-disable is OFF');
+
+        // ON, 6 months: S3 (no attendance since before 2026-06) is not 6 months old here yet
+        $this->actingAs($this->inst['admin'])->post(route('auto-disabled-students.settings'), ['on' => 1, 'months' => 6]);
+        $this->assertSame(6, \App\Support\StudentAutoDisableRule::months());
+        $this->artisan('disable:expired-students')->assertExitCode(0);
+        $this->assertSame(1, (int) DB::table('students')->where('id', $this->inst['s3'])->value('is_active'));
+
+        // ON, 2 months (the default): disabled
+        $this->actingAs($this->inst['admin'])->post(route('auto-disabled-students.settings'), ['on' => 1, 'months' => 2]);
+        $this->artisan('disable:expired-students')->assertExitCode(0);
+        $this->assertSame(0, (int) DB::table('students')->where('id', $this->inst['s3'])->value('is_active'));
+
+        $this->actingAs($this->inst['admin'])->post(route('auto-disabled-students.settings'), ['on' => 1, 'months' => 9])
+            ->assertSessionHasErrors('months');
+    }
+
     public function test_after_two_months_without_attendance_an_imported_student_is_disabled(): void
     {
         Carbon::setTestNow('2027-01-05 00:00:00');
