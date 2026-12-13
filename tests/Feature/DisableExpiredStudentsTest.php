@@ -72,6 +72,35 @@ class DisableExpiredStudentsTest extends TestCase
         $this->assertSame(1, (int) DB::table('students')->where('id', $this->inst['s1'])->value('is_active'));
     }
 
+    public function test_a_reactivated_student_gets_two_months_before_the_next_disable(): void
+    {
+        Carbon::setTestNow('2026-11-04 00:00:00');
+        $this->buildInstitute();
+        $this->systemUsedSince('2026-06-01');
+        DB::table('student_class_enrollments')->where('id', $this->inst['e3'])
+            ->update(['created_at' => '2026-05-01 10:00:00']);
+
+        // night 1: S3 disabled
+        $this->artisan('disable:expired-students')->assertExitCode(0);
+        $this->assertSame(0, (int) DB::table('students')->where('id', $this->inst['s3'])->value('is_active'));
+
+        // the admin re-activates S3 the next morning
+        Carbon::setTestNow('2026-11-04 09:00:00');
+        $this->artisan('nexora:reactivate-auto-disabled', ['--date' => '2026-11-04'])->assertExitCode(0);
+        $this->assertSame(1, (int) DB::table('students')->where('id', $this->inst['s3'])->value('is_active'));
+
+        // night 2 (and later in the 2 months): S3 stays, still no attendance
+        Carbon::setTestNow('2026-11-05 00:00:00');
+        $this->artisan('disable:expired-students')->assertExitCode(0);
+        $this->assertSame(1, (int) DB::table('students')->where('id', $this->inst['s3'])->value('is_active'));
+        $this->assertSame(1, (int) DB::table('student_class_enrollments')->where('id', $this->inst['e3'])->value('is_active'));
+
+        // 2 months after the re-activation, still no attendance: disabled again
+        Carbon::setTestNow('2027-01-05 00:00:00');
+        $this->artisan('disable:expired-students')->assertExitCode(0);
+        $this->assertSame(0, (int) DB::table('students')->where('id', $this->inst['s3'])->value('is_active'));
+    }
+
     public function test_after_two_months_without_attendance_an_imported_student_is_disabled(): void
     {
         Carbon::setTestNow('2027-01-05 00:00:00');

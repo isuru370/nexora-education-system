@@ -56,6 +56,13 @@ class DisableExpiredStudents extends Command
             ->where('student_disable', false)
             ->where('is_active', true)
             ->whereIn('branch_id', $readyBranchIds)
+            // Re-activated (Auto-disabled Students page / nexora:reactivate-
+            // auto-disabled) in the last 2 months: not disabled again the
+            // next night - they get 2 months to come back to class
+            ->whereNotIn('id', \Illuminate\Support\Facades\DB::table('student_auto_disables')
+                ->whereNotNull('reactivated_at')
+                ->where('reactivated_at', '>=', $twoMonthsAgo)
+                ->select('student_id'))
 
             // At least one active enrollment older than 2 months - in THIS system.
             // An enrollment imported from an old system keeps its old enrolled_at,
