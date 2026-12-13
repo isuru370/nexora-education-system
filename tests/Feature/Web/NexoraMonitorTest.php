@@ -155,6 +155,26 @@ class NexoraMonitorTest extends TestCase
         ], MonitorSites::sites());
     }
 
+    public function test_a_server_problem_is_shown_once_not_for_every_institute(): void
+    {
+        Mail::fake();
+        Http::fake(['*' => Http::response($this->health('warn', [
+            ['key' => 'backup', 'label' => 'Database backup (Google Drive)', 'status' => 'ok', 'value' => 'OK', 'detail' => null],
+            ['key' => 'load', 'label' => 'Server CPU', 'status' => 'warn', 'value' => '88% busy', 'detail' => null],
+        ]))]);
+
+        $monitor = app(MonitorSites::class);
+        $report = $monitor->check();
+
+        // each institute is OK; the server is the one to look at
+        $this->assertSame(['ok', 'ok'], array_column($report['sites'], 'status'));
+        $this->assertSame('warn', $report['status']);
+        $this->assertSame([], $report['sites'][0]['problems']);
+
+        $this->assertSame(['⚠️ Server: Server CPU - 88% busy'], $monitor->alert($report));
+        $this->assertSame([], $monitor->alert($report));
+    }
+
     public function test_an_old_site_without_the_page_is_a_warning_not_down(): void
     {
         Http::fake(['*' => Http::response('Not Found', 404)]);

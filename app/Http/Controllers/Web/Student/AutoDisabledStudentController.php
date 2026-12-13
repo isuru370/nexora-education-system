@@ -35,6 +35,7 @@ class AutoDisabledStudentController extends Controller
             'from' => $from,
             'to' => $to,
             'lastRun' => $this->service->lastRun(),
+            'rule' => \App\Support\StudentAutoDisableRule::get(),
             'branches' => $this->branchAccess->getAccessibleBranches(),
         ]);
     }
@@ -51,6 +52,23 @@ class AutoDisabledStudentController extends Controller
             'filters' => $filters,
         ])->setPaper('a4', 'landscape')
             ->download('auto-disabled-students-' . $from->format('Y-m-d') . ($from->isSameDay($to) ? '' : '-to-' . $to->format('Y-m-d')) . '.pdf');
+    }
+
+    /** Admin: auto-disable on / off and after how many months */
+    public function settings(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->isAdmin(), 403);
+
+        $data = $request->validate([
+            'on' => ['required', 'boolean'],
+            'months' => ['required', 'integer', \Illuminate\Validation\Rule::in(\App\Support\StudentAutoDisableRule::MONTHS)],
+        ]);
+
+        \App\Support\StudentAutoDisableRule::save((bool) $data['on'], (int) $data['months']);
+
+        return back()->with('success', $data['on']
+            ? 'Auto-disable is ON: no attendance for ' . \App\Support\StudentAutoDisableRule::label() . '.'
+            : 'Auto-disable is OFF: no student is disabled by the system.');
     }
 
     public function reactivate(int $record): RedirectResponse
