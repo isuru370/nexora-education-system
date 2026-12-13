@@ -17,6 +17,10 @@ class SmsText
     public const SINGLE = 160;
     public const PART = 153;
 
+    /** Sinhala / Tamil (any letter that is not plain English): Unicode SMS */
+    public const UNICODE_SINGLE = 70;
+    public const UNICODE_PART = 67;
+
     /** Count as 2 characters in a GSM SMS */
     public const EXTENDED = ['^', '{', '}', '\\', '[', ']', '~', '|'];
 
@@ -58,6 +62,43 @@ class SmsText
     public static function hasNonEnglish(string $text): bool
     {
         return (bool) preg_match('/[^\x20-\x7E\n]/u', strtr($text, self::REPLACE));
+    }
+
+    /** The text as typed (Bulk SMS: Sinhala kept): line ends / spaces tidied only */
+    public static function clean(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
+
+        return trim($text);
+    }
+
+    /** True when the text needs a Unicode SMS (any letter outside plain English) */
+    public static function isUnicode(string $text): bool
+    {
+        return (bool) preg_match('/[^\x20-\x7E\n]/u', $text);
+    }
+
+    /**
+     * Characters and SMS count of a text sent as typed (Bulk SMS):
+     * English 160 / 153 per part, Sinhala / Tamil 70 / 67 per part
+     * (counted as the phone network does: UTF-16 units).
+     *
+     * @return array{unicode: bool, length: int, parts: int, per_sms: int}
+     */
+    public static function measure(string $text): array
+    {
+        $text = self::clean($text);
+        $unicode = self::isUnicode($text);
+
+        if (!$unicode) {
+            return ['unicode' => false, 'length' => self::length($text), 'parts' => self::parts($text), 'per_sms' => self::SINGLE];
+        }
+
+        $length = intdiv(strlen((string) mb_convert_encoding($text, 'UTF-16BE', 'UTF-8')), 2);
+        $parts = $length === 0 ? 0 : ($length <= self::UNICODE_SINGLE ? 1 : (int) ceil($length / self::UNICODE_PART));
+
+        return ['unicode' => true, 'length' => $length, 'parts' => $parts, 'per_sms' => self::UNICODE_SINGLE];
     }
 
     public static function length(string $text): int

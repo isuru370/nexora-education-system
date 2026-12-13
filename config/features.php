@@ -43,6 +43,13 @@ return [
         'description' => 'Monthly welfare taken from teacher salaries (per branch), welfare fund and its expenses.',
     ],
 
+    // Admin sends one SMS (English or Sinhala, as typed) to the guardians of
+    // all / some students (grade, teacher; active / inactive), with the cost.
+    'bulk_sms' => [
+        'name' => 'Bulk SMS to parents',
+        'description' => 'Administration > Bulk SMS: one message to guardians (all / grade / teacher), Rs. 0.70 per SMS.',
+    ],
+
     // Only edu.nexorait.lk (the product site). Institutes: "/" goes to login.
     'landing_page' => [
         'name' => 'Landing page',

@@ -2539,6 +2539,24 @@ Route::middleware([
 
 /*
 |--------------------------------------------------------------------------
+| Bulk SMS (feature bulk_sms, Admin): one message to guardians, with the cost
+|--------------------------------------------------------------------------
+*/
+Route::prefix('bulk-sms')
+    ->name('bulk-sms.')
+    ->controller(\App\Http\Controllers\Web\BulkSms\BulkSmsController::class)
+    ->middleware(['auth', 'user.active', 'feature:bulk_sms', 'role:ADMIN'])
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/preview', 'preview')->name('preview');
+        Route::get('/balance', 'balance')->name('balance');
+        Route::get('/history', 'history')->name('history');
+        Route::post('/test', 'test')->middleware('throttle:10,1')->name('test');
+        Route::post('/send', 'send')->middleware('throttle:5,1')->name('send');
+    });
+
+/*
+|--------------------------------------------------------------------------
 | System Health (Super Admin): checks, backups, report email
 |--------------------------------------------------------------------------
 */
@@ -2588,6 +2606,12 @@ Route::prefix('new-payment')
     ->controller(PaymentController::class)
     ->middleware(['auth', 'user.active', 'role:ADMIN,BRANCH_ADMIN,USER'])
     ->group(function () {
+
+        // A promoted class's previous class: skip all its months to pay / Undo
+        Route::post('/previous-class/{enrollment}/skip', [\App\Http\Controllers\Web\Payment\PromotedClassSkipController::class, 'skip'])
+            ->whereNumber('enrollment')->name('previous-class.skip');
+        Route::delete('/previous-class/skip/{skip}', [\App\Http\Controllers\Web\Payment\PromotedClassSkipController::class, 'undo'])
+            ->whereNumber('skip')->name('previous-class.undo');
 
         // Show New Payment page
         Route::get('/', 'index')
@@ -2870,6 +2894,7 @@ Route::prefix('auto-disabled-students')
         Route::get('/', 'index')->name('index');
         Route::get('/pdf', 'pdf')->name('pdf');
         Route::post('/{record}/reactivate', 'reactivate')->where('record', '[0-9]+')->name('reactivate');
+        Route::post('/settings', 'settings')->name('settings');
     });
 
 /*

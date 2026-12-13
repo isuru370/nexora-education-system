@@ -256,36 +256,96 @@ class PromoteClassTest extends TestCase
 
         $this->actingAs($i['cashier']);
 
-        // the payment screen shows the old class too, for months before Dec 2026
-        $old = $this->paymentRows()->firstWhere('enrollment_id', $i['e1']);
-        $this->assertNotNull($old);
+        // S1 came to the old class in Oct 2026 and did not pay: only the old
+        // class is shown (one row per promoted class), with Oct to pay
+        $rows = $this->paymentRows();
+        $old = $rows->firstWhere('enrollment_id', $i['e1']);
         $this->assertTrue($old['previous_class']);
         $this->assertSame('2026-12', $old['pay_before_month']);
-        $this->assertFalse($this->paymentRows()->firstWhere('enrollment_id', $newEnrollment)['previous_class']);
+        $this->assertSame([['month' => '2026-10', 'name' => 'Oct 2026']], $old['previous_due_months']);
+        $this->assertNull($rows->firstWhere('enrollment_id', $newEnrollment));
 
         $pay = fn (string $month) => $this->postJson('/new-payment/pay', [
             'code' => 'S1', 'enrollment_id' => $i['e1'], 'amount' => 2000, 'discount_amount' => 0,
             'payment_month' => $month, 'payment_method' => 'cash', 'mark_method' => 'manual_web',
         ]);
 
-        // any old month (no limit): March and November
+        // any old month (no limit); December and later go to the new class
         $pay('2026-03')->assertSuccessful();
-        $pay('2026-11')->assertSuccessful();
-        $this->assertSame(2, DB::table('payments')->where('student_class_enrollment_id', $i['e1'])->count());
-
-        // December and later go to the new class
         $this->assertGreaterThanOrEqual(400, $pay('2026-12')->status());
         $this->assertGreaterThanOrEqual(400, $pay('2027-01')->status());
-        $this->assertSame(2, DB::table('payments')->where('student_class_enrollment_id', $i['e1'])->count());
+
+        // March paid: Oct still to pay, still the old class only
+        $this->assertNull($this->paymentRows()->firstWhere('enrollment_id', $newEnrollment));
+
+        // Oct paid: nothing left -> the new class is shown, not the old one
+        $pay('2026-10')->assertSuccessful();
+        $rows = $this->paymentRows();
+        $this->assertNull($rows->firstWhere('enrollment_id', $i['e1']));
+        $new = $rows->firstWhere('enrollment_id', $newEnrollment);
+        $this->assertFalse($new['previous_class']);
 
         // nothing paid in the new class yet: its last payment is the old class's
-        $new = $this->paymentRows()->firstWhere('enrollment_id', $newEnrollment);
-        $this->assertSame('2026-11-01', $new['last_payment']['payment_month']);
+        $this->assertSame('2026-10-01', $new['last_payment']['payment_month']);
         $this->assertSame('Maths 10 CMB', $new['last_payment']['previous_class']);
 
         // an enrollment simply made inactive (class not promoted) stays closed
         DB::table('student_class_enrollments')->where('id', $i['e3'])->update(['is_active' => false]);
         $this->assertNull(\App\Support\PromotedEnrollments::payableBefore(\App\Models\StudentClassEnrollment::findOrFail($i['e3'])));
+    }
+
+    public function test_a_month_with_no_attendance_is_not_to_pay(): void
+    {
+        $i = $this->inst;
+        Carbon::setTestNow('2026-12-05 10:00:00');
+        DB::table('payments')->where('student_class_enrollment_id', $i['e1'])->delete();
+        DB::table('student_attendances')->where('student_class_enrollment_id', $i['e1'])->delete();
+
+        $this->promote('2026-12-05', [$i['s1']]);
+        $this->actingAs($i['cashier']);
+
+        // no class attended in the old class: nothing to pay, the new class only
+        $rows = $this->paymentRows();
+        $this->assertNull($rows->firstWhere('enrollment_id', $i['e1']));
+        $this->assertNotNull($rows->firstWhere('student_class_id', $this->newClassId()) ?? $rows->firstWhere('class_id', $this->newClassId()));
+    }
+
+    public function test_skip_the_old_class_months_then_undo(): void
+    {
+        $i = $this->inst;
+        Carbon::setTestNow('2026-12-05 10:00:00');
+        DB::table('payments')->where('student_class_enrollment_id', $i['e1'])->delete();
+        $this->promote('2026-12-05', [$i['s1']]);
+        $newEnrollment = (int) DB::table('student_class_enrollments')->where('student_class_id', $this->newClassId())
+            ->where('student_id', $i['s1'])->value('id');
+
+        $this->actingAs($i['cashier']);
+
+        // not an old place
+        $this->postJson(route('new-payment.previous-class.skip', $newEnrollment))->assertStatus(422);
+
+        $this->postJson(route('new-payment.previous-class.skip', $i['e1']))->assertOk()->assertJson(['status' => 'success']);
+        $skip = \App\Models\PromotedClassSkip::firstOrFail();
+        $this->assertSame(['2026-10'], $skip->months);
+        $this->assertSame($i['cashier']->id, $skip->user_id);
+
+        // the new class is shown, with the skip (for Undo)
+        $rows = $this->paymentRows();
+        $this->assertNull($rows->firstWhere('enrollment_id', $i['e1']));
+        $new = $rows->firstWhere('enrollment_id', $newEnrollment);
+        $this->assertSame(['Oct 2026'], $new['previous_skip']['months']);
+        $this->assertSame('Maths 10 CMB', $new['previous_skip']['class_name']);
+        $this->assertSame(0, DB::table('payments')->where('student_class_enrollment_id', $i['e1'])->count());
+
+        // Undo: the old class is back with Oct to pay
+        $this->deleteJson(route('new-payment.previous-class.undo', $skip->id))->assertOk();
+        $this->assertSame(0, \App\Models\PromotedClassSkip::count());
+        $this->assertNotNull($this->paymentRows()->firstWhere('enrollment_id', $i['e1']));
+
+        // the staff app can skip too
+        \Laravel\Sanctum\Sanctum::actingAs($i['cashier']);
+        $this->postJson('/api/new-payment/previous-class/' . $i['e1'] . '/skip')->assertOk()->assertJson(['success' => true]);
+        $this->assertSame(1, \App\Models\PromotedClassSkip::count());
     }
 
     public function test_no_student_ticked_is_refused(): void
