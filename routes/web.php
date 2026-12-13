@@ -2607,6 +2607,12 @@ Route::prefix('new-payment')
     ->middleware(['auth', 'user.active', 'role:ADMIN,BRANCH_ADMIN,USER'])
     ->group(function () {
 
+        // A promoted class's previous class: skip all its months to pay / Undo
+        Route::post('/previous-class/{enrollment}/skip', [\App\Http\Controllers\Web\Payment\PromotedClassSkipController::class, 'skip'])
+            ->whereNumber('enrollment')->name('previous-class.skip');
+        Route::delete('/previous-class/skip/{skip}', [\App\Http\Controllers\Web\Payment\PromotedClassSkipController::class, 'undo'])
+            ->whereNumber('skip')->name('previous-class.undo');
+
         // Show New Payment page
         Route::get('/', 'index')
             ->name('index');
