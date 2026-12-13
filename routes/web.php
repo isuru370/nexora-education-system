@@ -2888,6 +2888,7 @@ Route::prefix('auto-disabled-students')
         Route::get('/', 'index')->name('index');
         Route::get('/pdf', 'pdf')->name('pdf');
         Route::post('/{record}/reactivate', 'reactivate')->where('record', '[0-9]+')->name('reactivate');
+        Route::post('/settings', 'settings')->name('settings');
     });
 
 /*

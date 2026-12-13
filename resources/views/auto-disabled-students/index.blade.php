@@ -16,9 +16,14 @@
                     <span class="greeting-badge">nexoraEDU</span>
                     <h1 class="hero-title">Auto-disabled Students</h1>
                     <p class="hero-subtitle">
-                        Every night at 12:00 AM the system makes a student inactive when they have not come to any
-                        class for 2 months, and takes them out of their classes. These are those students. Re-activate
-                        puts the student back in the same classes.
+                        @if ($rule['on'])
+                            Every night at 12:00 AM the system makes a student inactive when they have not come to any
+                            class for {{ \App\Support\StudentAutoDisableRule::label() }}, and takes them out of their classes.
+                        @else
+                            Auto-disable is OFF: the system does not make students inactive.
+                        @endif
+                        These are the students it made inactive. Re-activate puts the student back in the same classes
+                        (and they get {{ \App\Support\StudentAutoDisableRule::label() }} before the next check).
                     </p>
                 </div>
                 <div class="hero-right tw:flex! tw:flex-col! tw:items-end! tw:gap-2!">
@@ -34,6 +39,44 @@
                 </div>
             </div>
         </div>
+
+        @if (auth()->user()?->isAdmin())
+            <div class="nx-card tw:mb-6!">
+                <form method="POST" action="{{ route('auto-disabled-students.settings') }}" class="ads-rule">
+                    @csrf
+                    <div class="ads-rule-text">
+                        <strong><i class="bi bi-gear-fill"></i> Auto-disable students</strong>
+                        <span>Make students inactive when they have no attendance for the chosen time (every night 12:00 AM).</span>
+                    </div>
+                    <div class="ads-rule-fields">
+                        <label class="ads-rule-opt">
+                            <input type="radio" name="on" value="1" @checked($rule['on'])> ON
+                        </label>
+                        <label class="ads-rule-opt">
+                            <input type="radio" name="on" value="0" @checked(!$rule['on'])> OFF
+                        </label>
+                        <label class="ads-rule-months">
+                            No attendance for
+                            <select name="months" class="ui-form-select nx-input">
+                                @foreach (\App\Support\StudentAutoDisableRule::MONTHS as $m)
+                                    <option value="{{ $m }}" @selected($rule['months'] === $m)>{{ $m }} {{ $m === 1 ? 'month' : 'months' }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <button type="submit" class="nx-btn nx-btn-primary">Save</button>
+                    </div>
+                </form>
+            </div>
+            <style>
+                .ads-rule { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 16px 20px; }
+                .ads-rule-text { display: flex; flex-direction: column; gap: 2px; }
+                .ads-rule-text span { color: #64748b; font-size: .88rem; }
+                .ads-rule-fields { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+                .ads-rule-opt { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }
+                .ads-rule-months { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+                .ads-rule-months select { width: auto; }
+            </style>
+        @endif
 
         {{-- Filters --}}
         <div class="nx-card tw:mb-6!">

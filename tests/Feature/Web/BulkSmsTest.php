@@ -152,6 +152,80 @@ class BulkSmsTest extends TestCase
         $this->actingAs($this->inst['admin'])->get(route('bulk-sms.index'))->assertSee('හෙට පන්ති නැත')->assertSee('Rs. 1.40');
     }
 
+    private function excel(array $rows, string $name = 'people.xlsx'): \Illuminate\Http\UploadedFile
+    {
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $book->getActiveSheet()->fromArray($rows);
+        $path = tempnam(sys_get_temp_dir(), 'bs') . '.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
+
+        return new \Illuminate\Http\UploadedFile($path, $name, null, null, true);
+    }
+
+    public function test_an_excel_file_of_people_not_in_the_system(): void
+    {
+        $this->on();
+        Bus::fake();
+        $admin = $this->inst['admin'];
+
+        // like Minipalasa.xlsx: Name, Contact Number (a number cell loses its 0),
+        // empty rows, one wrong, one twice, one a student's guardian too
+        $file = fn () => $this->excel([
+            ['Name', 'Contact Number'],
+            ['K. Perera', 771112223],
+            ['N. Silva', '076-555 1234'],
+            [null, null],
+            ['A. Fernando', '0771112223'],
+            ['Bad Row', '123'],
+            ['Guardian too', '0771234567'],
+        ], 'Minipalasa.xlsx');
+
+        // the file only
+        $only = $this->actingAs($admin)->post(route('bulk-sms.preview'), [
+            'use_students' => 0, 'use_file' => 1, 'numbers_file' => $file(), 'message' => 'Hi',
+        ], ['Accept' => 'application/json'])->assertOk()->json();
+        $this->assertSame(['rows' => 4, 'unique' => 3, 'invalid' => 1], array_intersect_key($only['file'], array_flip(['rows', 'unique', 'invalid'])));
+        $this->assertSame([0, 3], [$only['students'], $only['recipients']]);
+
+        // students + file: 2 student numbers + 3 file numbers, 1 in both = 4
+        $both = $this->actingAs($admin)->post(route('bulk-sms.preview'), [
+            'use_students' => 1, 'who' => 'all', 'status' => 'active', 'use_file' => 1, 'numbers_file' => $file(), 'message' => 'Hi',
+        ], ['Accept' => 'application/json'])->json();
+        $this->assertSame([2, 3, 1, 4], [$both['student_numbers'], $both['file']['unique'], $both['in_both'], $both['recipients']]);
+        $this->assertEquals(2.80, $both['cost']);
+
+        // no file chosen / not a spreadsheet
+        $this->actingAs($admin)->post(route('bulk-sms.preview'), ['use_students' => 0, 'use_file' => 1, 'message' => 'x'], ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJson(['file_error' => 'Choose the Excel / CSV file.']);
+
+        // send: one SMS per number; the numbers are not saved
+        $this->actingAs($admin)->post(route('bulk-sms.send'), [
+            'use_students' => 1, 'who' => 'all', 'status' => 'active', 'use_file' => 1, 'numbers_file' => $file(),
+            'message' => 'Hi', 'expected_recipients' => 4,
+        ])->assertRedirect(route('bulk-sms.index'))->assertSessionHas('success');
+
+        $row = BulkSms::query()->firstOrFail();
+        $this->assertSame(4, $row->recipients);
+        $this->assertSame('All students (Active) + Minipalasa.xlsx (3)', $row->audience_label);
+        $this->assertSame(['name' => 'Minipalasa.xlsx', 'numbers' => 3], $row->audience['file']);
+        $this->assertStringNotContainsString('94761234', json_encode($row->toArray()));
+        Bus::assertDispatched(SendBulkSmsPart::class, fn ($job) => count($job->numbers) === 4
+            && in_array('94771112223', $job->numbers, true) && in_array('94765551234', $job->numbers, true));
+    }
+
+    public function test_a_csv_file_works_too(): void
+    {
+        $this->on();
+        $path = tempnam(sys_get_temp_dir(), 'bs') . '.csv';
+        file_put_contents($path, "Name,Number\nA,0712345678\nB,94723456789\n");
+
+        $r = $this->actingAs($this->inst['admin'])->post(route('bulk-sms.preview'), [
+            'use_students' => 0, 'use_file' => 1, 'message' => 'x',
+            'numbers_file' => new \Illuminate\Http\UploadedFile($path, 'list.csv', 'text/csv', null, true),
+        ], ['Accept' => 'application/json'])->assertOk()->json();
+        $this->assertSame(2, $r['recipients']);
+    }
+
     public function test_a_part_sends_the_text_as_typed_and_counts(): void
     {
         $this->on();
