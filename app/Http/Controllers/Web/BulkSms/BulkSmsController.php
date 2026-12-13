@@ -9,11 +9,13 @@ use App\Models\Grade;
 use App\Models\Teacher;
 use App\Services\SmsService;
 use App\Services\Web\BulkSms\BulkSmsAudience;
+use App\Services\Web\BulkSms\BulkSmsFileNumbers;
 use App\Support\SmsText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use RuntimeException;
 
 /**
  * Administration > Bulk SMS (feature bulk_sms, Admin only): one message to
@@ -37,10 +39,14 @@ class BulkSmsController extends Controller
     }
 
     /** Counts and cost for the chosen students and message (no SMS sent) */
-    public function preview(Request $request, BulkSmsAudience $audience): JsonResponse
+    public function preview(Request $request, BulkSmsAudience $audience, BulkSmsFileNumbers $files): JsonResponse
     {
-        $filters = $this->filters($request);
-        $who = $audience->resolve($filters);
+        try {
+            $who = $this->audience($request, $audience, $files);
+        } catch (RuntimeException $e) {
+            return response()->json(['file_error' => $e->getMessage()], 422);
+        }
+
         $text = SmsText::measure((string) $request->input('message', ''));
 
         return response()->json($this->summary($who, $text));
@@ -82,9 +88,8 @@ class BulkSmsController extends Controller
         ]);
     }
 
-    public function send(Request $request, BulkSmsAudience $audience)
+    public function send(Request $request, BulkSmsAudience $audience, BulkSmsFileNumbers $files)
     {
-        $filters = $this->filters($request);
         $data = $request->validate([
             'message' => ['required', 'string', 'max:' . self::MAX_LENGTH],
             'expected_recipients' => ['required', 'integer', 'min:1'],
@@ -96,15 +101,20 @@ class BulkSmsController extends Controller
 
         $message = SmsText::clean($data['message']);
         $text = SmsText::measure($message);
-        $who = $audience->resolve($filters);
+
+        try {
+            $who = $this->audience($request, $audience, $files);
+        } catch (RuntimeException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
 
         if ($who['recipients'] === 0) {
-            return back()->withInput()->with('error', 'No guardian numbers for these students.');
+            return back()->withInput()->with('error', 'No numbers to send to (choose students and / or a file).');
         }
 
         // the counts changed after the admin checked them (a new student ...)
         if ($who['recipients'] !== (int) $data['expected_recipients']) {
-            return back()->withInput()->with('error', "The number of parents changed ({$who['recipients']} now). Check the summary and send again.");
+            return back()->withInput()->with('error', "The number of people changed ({$who['recipients']} now). Check the summary and send again.");
         }
 
         $summary = $this->summary($who, $text);
@@ -112,7 +122,7 @@ class BulkSmsController extends Controller
         $row = BulkSms::create([
             'user_id' => auth()->id(),
             'message' => $message,
-            'audience' => $filters,
+            'audience' => $who['audience'],
             'audience_label' => $who['label'],
             'students' => $who['students'],
             'recipients' => $who['recipients'],
@@ -131,7 +141,7 @@ class BulkSmsController extends Controller
         Log::info('Bulk SMS sent', ['id' => $row->id, 'user_id' => auth()->id(), 'recipients' => $row->recipients, 'sms' => $row->sms_count]);
 
         return redirect()->route('bulk-sms.index')->with('success',
-            "Sending to {$row->recipients} parents: {$row->sms_count} SMS, Rs. " . number_format((float) $row->cost, 2) . '.');
+            "Sending to {$row->recipients} numbers: {$row->sms_count} SMS, Rs. " . number_format((float) $row->cost, 2) . '.');
     }
 
     /** Status of the last messages (the history list updates itself) */
@@ -143,6 +153,61 @@ class BulkSmsController extends Controller
     public static function price(): float
     {
         return round((float) config('services.sms.price', 0.70), 2);
+    }
+
+    /**
+     * Who gets the SMS: system students (their guardian numbers) and / or
+     * an uploaded Excel / CSV file (people not in the system). One SMS per
+     * number. The file and its numbers are not kept.
+     */
+    private function audience(Request $request, BulkSmsAudience $audience, BulkSmsFileNumbers $files): array
+    {
+        $request->validate([
+            'use_students' => ['nullable', 'boolean'],
+            'use_file' => ['nullable', 'boolean'],
+            'numbers_file' => ['nullable', 'file', 'mimes:xlsx,xls,csv,txt', 'max:4096'],
+        ]);
+
+        $useStudents = $request->boolean('use_students', true);
+        $useFile = $request->boolean('use_file');
+        $filters = $this->filters($request);
+
+        $students = $useStudents
+            ? $audience->resolve($filters)
+            : ['students' => 0, 'numbers' => [], 'recipients' => 0, 'no_number' => 0, 'same_number' => 0, 'label' => null];
+
+        $file = null;
+        if ($useFile) {
+            if (!$request->hasFile('numbers_file')) {
+                throw new RuntimeException('Choose the Excel / CSV file.');
+            }
+            $file = $files->read($request->file('numbers_file'));
+        }
+
+        $studentNumbers = array_fill_keys($students['numbers'], true);
+        $fileNumbers = $file ? array_fill_keys($file['numbers'], true) : [];
+        $all = $studentNumbers + $fileNumbers;
+
+        $labels = array_filter([
+            $students['label'],
+            $file ? $file['name'] . ' (' . $file['unique'] . ')' : null,
+        ]);
+
+        return [
+            'students' => $students['students'],
+            'no_number' => $students['no_number'],
+            'same_number' => $students['same_number'],
+            'student_numbers' => $students['recipients'],
+            'file' => $file ? array_diff_key($file, ['numbers' => true]) : null,
+            'in_both' => count(array_intersect_key($studentNumbers, $fileNumbers)),
+            'numbers' => array_map('strval', array_keys($all)),
+            'recipients' => count($all),
+            'label' => mb_substr(implode(' + ', $labels), 0, 255),
+            'audience' => [
+                'students' => $useStudents ? $filters : null,
+                'file' => $file ? ['name' => $file['name'], 'numbers' => $file['unique']] : null,
+            ],
+        ];
     }
 
     private function filters(Request $request): array
@@ -172,6 +237,9 @@ class BulkSmsController extends Controller
             'recipients' => $who['recipients'],
             'no_number' => $who['no_number'],
             'same_number' => $who['same_number'],
+            'student_numbers' => $who['student_numbers'],
+            'file' => $who['file'],
+            'in_both' => $who['in_both'],
             'unicode' => $text['unicode'],
             'length' => $text['length'],
             'per_sms' => $text['per_sms'],

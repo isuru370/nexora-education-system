@@ -9,6 +9,11 @@
         @media (max-width: 991px) { .bs-grid { grid-template-columns: 1fr; } }
         .bs-body { padding: 0 20px 20px; }
         .bs-label { font-weight: 700; margin: 4px 0 8px; display: block; }
+        .bs-source { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; cursor: pointer; font-size: 1rem; }
+        .bs-source input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
+        #bs-students-box.off { opacity: .45; pointer-events: none; }
+        .bs-file-row { display: none; }
+        .bs-sum.has-file .bs-file-row { display: block; }
         .bs-radios { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
         .bs-radio { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 14px; cursor: pointer; user-select: none; }
         .bs-radio input { margin: 0; }
@@ -73,7 +78,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('bulk-sms.send') }}" id="bs-form">
+    <form method="POST" action="{{ route('bulk-sms.send') }}" id="bs-form" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="expected_recipients" id="bs-expected" value="0">
 
@@ -83,10 +88,16 @@
                     <div class="nx-card-header">
                         <div>
                             <h5 class="nx-card-title"><i class="bi bi-people-fill"></i> 1. Who gets the SMS</h5>
-                            <p class="nx-card-subtitle">The guardian number of each student. One SMS per number (brothers and sisters: one).</p>
+                            <p class="nx-card-subtitle">System students (their guardian number) and / or numbers in an Excel / CSV file. One SMS per number.</p>
                         </div>
                     </div>
                     <div class="bs-body">
+                        <label class="bs-source">
+                            <input type="hidden" name="use_students" value="0">
+                            <input type="checkbox" name="use_students" value="1" id="bs-use-students" @checked(old('use_students', '1') === '1')>
+                            <b>System students</b>
+                        </label>
+                        <div id="bs-students-box">
                         <div class="bs-radios">
                             @foreach (['all' => 'All students', 'grades' => 'Grade wise', 'teachers' => 'Teacher wise'] as $value => $text)
                                 <label class="bs-radio">
@@ -126,6 +137,17 @@
                                 </label>
                             @endforeach
                         </div>
+                        </div>
+
+                        <label class="bs-source" style="margin-top:16px">
+                            <input type="hidden" name="use_file" value="0">
+                            <input type="checkbox" name="use_file" value="1" id="bs-use-file">
+                            <b>Excel / CSV file</b> <span style="color:#64748b;font-weight:400">(people not in the system)</span>
+                        </label>
+                        <div id="bs-file-box" style="display:none">
+                            <input type="file" name="numbers_file" id="bs-file" class="ui-form-control" accept=".xlsx,.xls,.csv">
+                            <div class="bs-note" id="bs-file-note">A column with mobile numbers (07XXXXXXXX). Other columns, like names, are not used. The file is not saved.</div>
+                        </div>
                     </div>
                 </div>
 
@@ -142,7 +164,7 @@
                         <div class="bs-meter">
                             <span id="bs-type"></span>
                             <span><b id="bs-length">0</b> letters</span>
-                            <span><b id="bs-parts">0</b> SMS per parent</span>
+                            <span><b id="bs-parts">0</b> SMS per number</span>
                             <span id="bs-next"></span>
                         </div>
                     </div>
@@ -161,8 +183,11 @@
                         <span>Students</span><b id="bs-students">-</b>
                         <span class="muted">No guardian number</span><span class="muted" id="bs-nonumber">-</span>
                         <span class="muted">Same number (one SMS)</span><span class="muted" id="bs-same">-</span>
-                        <span><b>Parents (SMS to)</b></span><b id="bs-recipients">-</b>
-                        <span>SMS per parent</span><b id="bs-sparts">-</b>
+                        <span>Student numbers</span><b id="bs-student-numbers">-</b>
+                        <span class="bs-file-row">File numbers</span><b class="bs-file-row" id="bs-file-numbers">-</b>
+                        <span class="muted bs-file-row">In both (one SMS)</span><span class="muted bs-file-row" id="bs-in-both">-</span>
+                        <span><b>Numbers (SMS to)</b></span><b id="bs-recipients">-</b>
+                        <span>SMS per number</span><b id="bs-sparts">-</b>
                         <span>SMS in all</span><b id="bs-smscount">-</b>
                     </div>
                     <div class="bs-total">
@@ -203,7 +228,7 @@
                         <tr data-id="{{ $row->id }}">
                             <td style="white-space:nowrap">{{ $row->created_at->timezone('Asia/Colombo')->format('d M Y, h:i A') }}<div class="muted" style="color:#64748b">{{ $row->user?->name }}</div></td>
                             <td><div class="bs-msg">{{ $row->message }}</div></td>
-                            <td>{{ number_format($row->recipients) }} parents<div style="color:#64748b;font-size:.82rem">{{ $row->audience_label }}</div></td>
+                            <td>{{ number_format($row->recipients) }} numbers<div style="color:#64748b;font-size:.82rem">{{ $row->audience_label }}</div></td>
                             <td>{{ number_format($row->sms_count) }}<div style="color:#64748b;font-size:.82rem">{{ $row->parts }} each{{ $row->is_unicode ? ' · Sinhala' : '' }}</div></td>
                             <td style="white-space:nowrap">Rs. {{ number_format((float) $row->cost, 2) }}</td>
                             <td>
@@ -293,6 +318,12 @@
                 return data;
             }
 
+            function sources() {
+                $('bs-students-box').classList.toggle('off', !$('bs-use-students').checked);
+                $('bs-file-box').style.display = $('bs-use-file').checked ? '' : 'none';
+                form.querySelector('.bs-sum').classList.toggle('has-file', $('bs-use-file').checked);
+            }
+
             async function preview() {
                 const mine = ++seq;
                 try {
@@ -301,9 +332,23 @@
                         headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
                         body: payload(),
                     });
-                    if (!res.ok) return;
                     const s = await res.json();
                     if (mine !== seq) return;
+                    const fileNote = $('bs-file-note');
+                    if (!res.ok) {
+                        if (s.file_error) { fileNote.className = 'bs-note err'; fileNote.textContent = s.file_error; }
+                        last = null;
+                        $('bs-send').disabled = true;
+                        return;
+                    }
+                    if (s.file) {
+                        fileNote.className = 'bs-note ok';
+                        fileNote.textContent = s.file.name + ': ' + num(s.file.rows) + ' numbers, ' + num(s.file.unique) + ' different'
+                            + (s.file.invalid ? ', ' + num(s.file.invalid) + ' rows not a mobile number (left out)' : '');
+                    }
+                    $('bs-student-numbers').textContent = num(s.student_numbers);
+                    $('bs-file-numbers').textContent = s.file ? num(s.file.unique) : '-';
+                    $('bs-in-both').textContent = num(s.in_both);
                     last = s;
                     $('bs-students').textContent = num(s.students);
                     $('bs-nonumber').textContent = num(s.no_number);
@@ -315,7 +360,7 @@
                     $('bs-expected').value = s.recipients;
                     const ready = s.recipients > 0 && s.parts > 0 && @json($configured);
                     $('bs-send').disabled = !ready;
-                    $('bs-send-text').textContent = s.recipients > 0 ? 'Send to ' + num(s.recipients) + ' parents' : 'Send';
+                    $('bs-send-text').textContent = s.recipients > 0 ? 'Send to ' + num(s.recipients) + ' numbers' : 'Send';
                     checkBalance();
                 } catch (e) { /* try again on the next change */ }
             }
@@ -347,6 +392,7 @@
             form.addEventListener('change', later);
             $('bs-message').addEventListener('input', later);
             form.querySelectorAll('[name=who]').forEach((r) => r.addEventListener('change', showPicks));
+            ['bs-use-students', 'bs-use-file'].forEach((id) => $(id).addEventListener('change', sources));
             form.querySelectorAll('.bs-picks').forEach((box) => {
                 box.querySelector('[data-all]').addEventListener('click', () => { box.querySelectorAll('input[type=checkbox]').forEach((c) => c.checked = true); later(); });
                 box.querySelector('[data-none]').addEventListener('click', () => { box.querySelectorAll('input[type=checkbox]').forEach((c) => c.checked = false); later(); });
@@ -378,7 +424,7 @@
             const modal = $('bs-modal');
             $('bs-send').addEventListener('click', () => {
                 if (!last || !last.recipients) return;
-                $('bs-modal-text').innerHTML = '<b>' + num(last.recipients) + '</b> parents &times; <b>' + last.parts + '</b> SMS = <b>'
+                $('bs-modal-text').innerHTML = '<b>' + num(last.recipients) + '</b> numbers &times; <b>' + last.parts + '</b> SMS = <b>'
                     + num(last.sms_count) + ' SMS</b>, <b>' + money(last.cost) + '</b>';
                 $('bs-modal-preview').textContent = $('bs-message').value.trim();
                 modal.classList.add('on');
@@ -412,6 +458,7 @@
             }
 
             showPicks();
+            sources();
             meter();
             preview();
             followHistory();
