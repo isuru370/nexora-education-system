@@ -225,6 +225,27 @@ class PaymentDataBuilder
             'previous_class' => $payBefore !== null,
             'pay_before_month' => $payBefore?->format('Y-m'),
 
+            // its months still to pay (came to class, not paid): pay them or
+            // skip them all; then the new class is shown
+            'previous_due_months' => $payBefore
+                ? array_map(fn ($m) => ['month' => $m, 'name' => \Illuminate\Support\Carbon::parse($m . '-01')->format('M Y')],
+                    \App\Support\PromotedEnrollments::dueMonths($enrollment))
+                : [],
+
+            // the new class: the previous class's months were skipped (Undo)
+            'previous_skip' => $payBefore ? null : (function () use ($enrollment) {
+                $skip = \App\Support\PromotedEnrollments::skipForNewClass($enrollment);
+
+                return $skip ? [
+                    'id' => $skip->id,
+                    'previous_enrollment_id' => (int) $skip->student_class_enrollment_id,
+                    'class_name' => $skip->enrollment?->studentClass?->class_name,
+                    'months' => array_map(fn ($m) => \Illuminate\Support\Carbon::parse($m . '-01')->format('M Y'), $skip->months ?? []),
+                    'by' => $skip->user?->name,
+                    'at' => $skip->created_at?->timezone('Asia/Colombo')->format('d M Y, h:i A'),
+                ] : null;
+            })(),
+
             'subject' => $subjectName,
 
             'grade' => $gradeName,
