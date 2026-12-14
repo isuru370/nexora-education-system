@@ -79,4 +79,42 @@ class MonthlyClassAttendanceReportTest extends TestCase
             ->get(route('admin.monthly-class-attendance-report.index'))
             ->assertForbidden();
     }
+
+    public function test_month_fee_status_next_to_attendance(): void
+    {
+        // a third student whose fee option was deleted: not "Paid"
+        $gone = \Illuminate\Support\Facades\DB::table('class_category_fee_options')->insertGetId([
+            'class_category_fee_id' => $this->inst['f1'], 'label' => 'Old', 'fee' => 1500, 'is_default' => 0, 'deleted_at' => now(),
+        ]);
+        $s = \Illuminate\Support\Facades\DB::table('students')->insertGetId([
+            'custom_id' => 'S9', 'branch_id' => $this->inst['b1'], 'initial_name' => 'C. Nofee', 'full_name' => 'C. Nofee',
+            'guardian_mobile' => '0770000000', 'grade_id' => \Illuminate\Support\Facades\DB::table('grades')->value('id'),
+            'img_url' => '', 'permanent_qr_active' => 1, 'is_active' => 1,
+        ]);
+        \Illuminate\Support\Facades\DB::table('student_class_enrollments')->insert([
+            'branch_id' => $this->inst['b1'], 'student_id' => $s, 'student_class_id' => $this->inst['c1'],
+            'class_category_fee_id' => $this->inst['f1'], 'class_category_fee_option_id' => $gone,
+            'is_active' => 1, 'is_free_card' => 0, 'enrolled_at' => '2026-01-01',
+        ]);
+
+        $page = $this->actingAs($this->inst['admin'])->get(route('admin.monthly-class-attendance-report.index', $this->filters()));
+        $category = $page->viewData('report')['classes'][0]['categories'][0];
+        $rows = collect($category['students'])->keyBy('student_name');
+
+        // A. Silva came and paid October (Rs. 2,000 on 05 Oct)
+        $this->assertSame('paid', $rows['A. Silva']['fee_status']);
+        $this->assertEquals(2000, $rows['A. Silva']['fee_paid']);
+        $this->assertSame('05 Oct', $rows['A. Silva']['fee_paid_on']);
+
+        // B. Perera did not come and did not pay
+        $this->assertContains($rows['B. Perera']['fee_status'], ['unpaid', 'noattend']);
+        $this->assertSame('nofee', $rows['C. Nofee']['fee_status']);
+        $this->assertSame('No fee set', $rows['C. Nofee']['fee_label']);
+
+        $this->assertSame(1, $category['fees']['paid']);
+        $this->assertEquals(2000, $category['fees']['collected']);
+        $this->assertSame(0, $category['fees']['came_not_paid']);
+
+        $page->assertSee('Oct Fee')->assertSee('No fee set');
+    }
 }

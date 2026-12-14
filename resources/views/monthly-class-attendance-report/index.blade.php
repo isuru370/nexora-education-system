@@ -285,6 +285,12 @@
                                         <i class="bi bi-percent"></i>
                                         {{ number_format($category['attendance_rate'], 1) }}%
                                     </span>
+                                    <span class="nx-badge nx-badge-green">Paid {{ $category['fees']['paid'] }}</span>
+                                    <span class="nx-badge nx-badge-red">Unpaid {{ $category['fees']['unpaid'] + $category['fees']['partial'] }}</span>
+                                    @if ($category['fees']['came_not_paid'] > 0)
+                                        <span class="nx-badge nx-badge-red">Came, not paid {{ $category['fees']['came_not_paid'] }}</span>
+                                    @endif
+                                    <span class="nx-badge nx-badge-gray">Rs. {{ number_format($category['fees']['collected'], 2) }}</span>
                                 </div>
                             </div>
 
@@ -299,6 +305,8 @@
                                             <th class="tw:text-center!">Attended</th>
                                             <th class="tw:text-center!">Absent</th>
                                             <th class="tw:text-center!">Attendance %</th>
+                                            <th class="tw:text-center!">{{ $category['fees']['month_short'] }} Fee</th>
+                                            <th class="tw:text-center!">Paid (Rs.)</th>
                                         </tr>
                                     </thead>
 
@@ -349,10 +357,23 @@
                                                         {{ number_format($student['attendance_percentage'], 1) }}%
                                                     </span>
                                                 </td>
+
+                                                @php
+                                                    $feeTone = ['paid' => 'green', 'partial' => 'amber', 'unpaid' => 'red', 'freecard' => 'blue'][$student['fee_status']] ?? 'gray';
+                                                @endphp
+                                                <td class="tw:text-center!">
+                                                    <span class="nx-badge nx-badge-{{ $feeTone }}">{{ $student['fee_label'] }}</span>
+                                                    @if ($student['fee_paid_on'])
+                                                        <span class="cell-sub" style="display:block;">{{ $student['fee_paid_on'] }}</span>
+                                                    @endif
+                                                </td>
+                                                <td class="tw:text-center!">
+                                                    {{ $student['fee_paid'] > 0 ? number_format($student['fee_paid'], 2) : '-' }}
+                                                </td>
                                             </tr>
                                         @empty
                                             <tr>
-                                                <td colspan="6" class="empty-table">
+                                                <td colspan="8" class="empty-table">
                                                     <i class="bi bi-inbox tw:text-[length:calc(1.325rem_+_0.9vw)]! tw:xl:text-[length:2rem]! tw:block! tw:mb-2!"></i>
                                                     <strong class="tw:block!">No students found</strong>
                                                     <span class="cell-sub">No students in this category</span>

@@ -99,6 +99,9 @@ class MonthlyClassAttendanceReportExport implements FromArray, WithStyles
             'Attendance %',
             'New Student',
             'Enrolled Date',
+            'Month Fee',
+            'Paid For Month (Rs.)',
+            'Paid On',
         ];
 
         /*
@@ -139,6 +142,12 @@ class MonthlyClassAttendanceReportExport implements FromArray, WithStyles
                             : 'NO',
 
                         $student['enrolled_at'] ?? '',
+
+                        $student['fee_label'] ?? '',
+
+                        $student['fee_paid'] ?? 0,
+
+                        $student['fee_paid_on'] ?? '',
                     ];
                 }
             }
@@ -158,7 +167,7 @@ class MonthlyClassAttendanceReportExport implements FromArray, WithStyles
         |--------------------------------------------------------------------------
         */
 
-        $sheet->mergeCells('A1:L1');
+        $sheet->mergeCells('A1:O1');
 
         $sheet->getStyle('A1')
             ->getFont()
@@ -181,14 +190,14 @@ class MonthlyClassAttendanceReportExport implements FromArray, WithStyles
         |--------------------------------------------------------------------------
         */
 
-        $sheet->mergeCells('A4:L4');
+        $sheet->mergeCells('A4:O4');
 
         $sheet->getStyle('A4')
             ->getFont()
             ->setBold(true)
             ->setSize(13);
 
-        $sheet->getStyle('A5:L6')
+        $sheet->getStyle('A5:O6')
             ->getFont()
             ->setBold(true);
 
@@ -201,7 +210,7 @@ class MonthlyClassAttendanceReportExport implements FromArray, WithStyles
         |
         */
 
-        $sheet->getStyle('A8:L8')
+        $sheet->getStyle('A8:O8')
             ->getFont()
             ->setBold(true);
 
@@ -248,6 +257,9 @@ class MonthlyClassAttendanceReportExport implements FromArray, WithStyles
             'J' => 15,
             'K' => 15,
             'L' => 15,
+            'M' => 15,
+            'N' => 18,
+            'O' => 16,
         ];
 
         foreach ($widths as $column => $width) {
@@ -270,7 +282,7 @@ class MonthlyClassAttendanceReportExport implements FromArray, WithStyles
         */
 
         if ($lastRow >= 8) {
-            $sheet->setAutoFilter("A8:L{$lastRow}");
+            $sheet->setAutoFilter("A8:O{$lastRow}");
         }
     }
 }

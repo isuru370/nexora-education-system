@@ -29,6 +29,16 @@
         .n { color: #cbd5e1; }
         .low { color: #dc2626; font-weight: bold; }
         .ok { color: #15803d; font-weight: bold; }
+        .st-paid { color: #15803d; font-weight: bold; }
+        .st-partial { color: #b45309; font-weight: bold; }
+        .st-unpaid { color: #dc2626; font-weight: bold; }
+        .st-freecard { color: #1d4ed8; font-weight: bold; }
+        .st-noattend, .st-nofee { color: #64748b; font-weight: bold; }
+        .alert td { background: #fef2f2 !important; }
+        .sum { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+        .sum td { border: 1px solid #e2e8f0; padding: 5px 6px; text-align: center; width: 14.28%; }
+        .sum .v { font-size: 13px; font-weight: bold; }
+        .sum .l { font-size: 7.5px; color: #64748b; }
         .legend { margin-top: 6px; color: #64748b; font-size: 7.5px; }
         .total td { font-weight: bold; background: #eef2ff !important; }
         .empty { padding: 20px; text-align: center; color: #64748b; font-size: 10px; }
@@ -51,6 +61,8 @@
     @forelse ($blocks as $i => [$class, $category])
         @php
             $dates = $category['dates'] ?? [];
+            // 4, 5 or 8+ class days: narrower day columns when there are many
+            $dayWidth = count($dates) > 12 ? 17 : (count($dates) > 8 ? 20 : 24);
             $students = collect($category['students'] ?? [])->sortBy('student_name', SORT_NATURAL | SORT_FLAG_CASE)->values();
         @endphp
 
@@ -76,6 +88,19 @@
             </tr>
         </table>
 
+        @php $f = $category['fees']; @endphp
+        <table class="sum">
+            <tr>
+                <td><div class="v st-paid">{{ $f['paid'] }}</div><div class="l">Paid</div></td>
+                <td><div class="v st-partial">{{ $f['partial'] }}</div><div class="l">Partly paid</div></td>
+                <td><div class="v st-unpaid">{{ $f['unpaid'] }}</div><div class="l">Unpaid</div></td>
+                <td><div class="v st-freecard">{{ $f['freecard'] }}</div><div class="l">Free card</div></td>
+                <td><div class="v st-noattend">{{ $f['noattend'] }}</div><div class="l">No attendance (no fee)</div></td>
+                <td style="background:#fef2f2"><div class="v st-unpaid">{{ $f['came_not_paid'] }}</div><div class="l">Came, but not paid</div></td>
+                <td><div class="v">Rs. {{ number_format($f['collected'], 2) }}</div><div class="l">{{ $f['month_short'] }} fee collected</div></td>
+            </tr>
+        </table>
+
         <table class="data">
             <thead>
                 <tr>
@@ -83,16 +108,19 @@
                     <th style="width:70px">Code</th>
                     <th>Student Name</th>
                     @foreach ($dates as $date)
-                        <th class="day">{{ \Carbon\Carbon::parse($date)->format('d') }}<br>{{ \Carbon\Carbon::parse($date)->format('D') }}</th>
+                        <th class="day" style="width:{{ $dayWidth }}px">{{ \Carbon\Carbon::parse($date)->format('d') }}<br>{{ \Carbon\Carbon::parse($date)->format('D') }}</th>
                     @endforeach
                     <th style="width:38px">Came</th>
                     <th style="width:38px">Absent</th>
                     <th style="width:40px">%</th>
+                    <th style="width:74px">{{ $category['fees']['month_short'] }} Fee</th>
+                    <th style="width:56px">Paid (Rs.)</th>
+                    <th style="width:58px">Paid on</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach ($students as $n => $student)
-                    <tr>
+                    <tr class="{{ in_array($student['fee_status'], ['unpaid', 'partial']) && $student['attended'] > 0 ? 'alert' : '' }}">
                         <td class="center">{{ $n + 1 }}</td>
                         <td>{{ $student['student_custom_id'] ?? '-' }}</td>
                         <td>{{ $student['student_name'] }}{{ !empty($student['is_new_student']) ? ' (new)' : '' }}</td>
@@ -103,6 +131,9 @@
                         <td class="center">{{ $student['attended'] }}</td>
                         <td class="center">{{ $student['absent'] }}</td>
                         <td class="right {{ (float) $student['attendance_percentage'] < 50 && $student['class_days'] > 0 ? 'low' : '' }}">{{ number_format((float) $student['attendance_percentage'], 1) }}%</td>
+                        <td class="center st-{{ $student['fee_status'] }}">{{ $student['fee_label'] }}</td>
+                        <td class="right">{{ $student['fee_paid'] > 0 ? number_format($student['fee_paid'], 2) : '-' }}</td>
+                        <td class="center">{{ $student['fee_paid_on'] ?: '-' }}</td>
                     </tr>
                 @endforeach
                 <tr class="total">
@@ -113,11 +144,14 @@
                     <td class="center">{{ $category['total_attended'] }}</td>
                     <td class="center">{{ $category['total_absent'] }}</td>
                     <td class="right">{{ number_format((float) $category['attendance_rate'], 1) }}%</td>
+                    <td class="center">{{ $f['paid'] }} paid</td>
+                    <td class="right">{{ number_format($f['collected'], 2) }}</td>
+                    <td></td>
                 </tr>
             </tbody>
         </table>
 
-        <div class="legend">✔ came &nbsp; ✘ absent &nbsp; - not in the class that day (joined later or left) &nbsp;·&nbsp; Total row under a day = students who came that day. Only completed class days are shown.</div>
+        <div class="legend">✔ came &nbsp; ✘ absent &nbsp; - not in the class that day (joined later or left) &nbsp;·&nbsp; Total row under a day = students who came that day. Only completed class days are shown. Fee = payments FOR this month, whatever day they were paid. Red rows: came to class but the month is not (fully) paid. No attendance: no class attended, so no fee is taken this month.</div>
 
         @if (!$loop->last)
             <div class="page-break"></div>
