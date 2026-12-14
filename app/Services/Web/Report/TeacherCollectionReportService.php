@@ -62,7 +62,7 @@ class TeacherCollectionReportService
         $payments = $this->query->teacherStudentPayments($filter, $teacherId)
             ->with([
                 'student' => fn ($query) => $query->withTrashed()
-                    ->select('id', 'custom_id', 'permanent_qr_active', 'temporary_qr_code', 'initial_name', 'guardian_mobile'),
+                    ->select('id', 'custom_id', 'permanent_qr_active', 'temporary_qr_code', 'initial_name'),
                 'collectedBy:id,name',
                 'splitSnapshot:id,payment_id,teacher_amount',
                 'enrollment' => fn ($query) => $query->withTrashed()
@@ -88,7 +88,6 @@ class TeacherCollectionReportService
                 'fee_option' => $option ? $option->label . ' (' . number_format((float) $option->fee, 2) . ')' : null,
                 'student_code' => PaymentReportQuery::studentCode($payment->student),
                 'student_name' => optional($payment->student)->initial_name,
-                'guardian_mobile' => optional($payment->student)->guardian_mobile,
                 'receipt_number' => $payment->receipt_number,
                 'paid_at' => optional($payment->paid_at)->format('Y-m-d H:i'),
                 'fee_month' => $payment->payment_month ? Carbon::parse($payment->payment_month)->format('M Y') : null,
@@ -130,8 +129,8 @@ class TeacherCollectionReportService
     public function table(): array
     {
         return [
-            'headings' => ['Class', 'Grade', 'Category', 'Fee Option', 'Student Code', 'Student', 'Guardian Mobile', 'Receipt No', 'Paid At', 'Fee Month', 'Method', 'Collected By', 'Amount (Rs.)', 'Teacher Share (Rs.)'],
-            'columns' => ['class_name', 'grade_name', 'category_name', 'fee_option', 'student_code', 'student_name', 'guardian_mobile', 'receipt_number', 'paid_at', 'fee_month', 'payment_method', 'collected_by', 'amount', 'teacher_amount'],
+            'headings' => ['Class', 'Grade', 'Category', 'Fee Option', 'Student Code', 'Student', 'Receipt No', 'Paid At', 'Fee Month', 'Method', 'Collected By', 'Amount (Rs.)', 'Teacher Share (Rs.)'],
+            'columns' => ['class_name', 'grade_name', 'category_name', 'fee_option', 'student_code', 'student_name', 'receipt_number', 'paid_at', 'fee_month', 'payment_method', 'collected_by', 'amount', 'teacher_amount'],
             'money' => ['amount', 'teacher_amount'],
             'total' => 'amount',
         ];
