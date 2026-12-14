@@ -1329,27 +1329,16 @@ Route::middleware([
 
 
 
-        Route::middleware('role:ADMIN')->group(function () {
+        // Monthly class attendance (admin, branch admin: own branches)
+        Route::middleware('role:ADMIN,BRANCH_ADMIN')->group(function () {
+            Route::get('/monthly-class-attendance-report', [MonthlyClassAttendanceReportController::class, 'index'])
+                ->name('monthly-class-attendance-report.index');
 
+            Route::get('/monthly-class-attendance-report/export', [MonthlyClassAttendanceReportController::class, 'export'])
+                ->name('monthly-class-attendance-report.export');
 
-
-            Route::get(
-
-                '/monthly-class-attendance-report',
-
-                [MonthlyClassAttendanceReportController::class, 'index']
-
-            )->name('monthly-class-attendance-report.index')->middleware('role:ADMIN');
-
-
-
-            Route::get(
-
-                '/monthly-class-attendance-report/export',
-
-                [MonthlyClassAttendanceReportController::class, 'export']
-
-            )->name('monthly-class-attendance-report.export')->middleware('role:ADMIN');
+            Route::get('/monthly-class-attendance-report/pdf', [MonthlyClassAttendanceReportController::class, 'pdf'])
+                ->name('monthly-class-attendance-report.pdf');
         });
     });
 
