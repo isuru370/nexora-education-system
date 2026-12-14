@@ -272,7 +272,7 @@
                                         <td class="tw:whitespace-nowrap!">{{ $row['paid_at'] ?? '-' }}</td>
                                         <td>
                                             <div class="cell-title tw:whitespace-nowrap!">{{ $row['student_name'] ?? '-' }}</div>
-                                            <small class="cell-sub">{{ $row['student_code'] ?? '-' }}{{ $row['guardian_mobile'] ? ' · ' . $row['guardian_mobile'] : '' }}</small>
+                                            <small class="cell-sub">{{ $row['student_code'] ?? '-' }}</small>
                                         </td>
                                         <td>
                                             <div>{{ $row['class_name'] }}</div>

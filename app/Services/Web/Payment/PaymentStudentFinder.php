@@ -89,6 +89,8 @@ class PaymentStudentFinder
             ->get()
             // a promoted class's old place: months before the promotion can still be paid
             ->concat(PromotedEnrollments::forStudent($student->id, $this->enrollmentRelations()))
+            // one row per promoted class: the previous one while it has months to pay
+            ->pipe(fn ($enrollments) => PromotedEnrollments::onePerClass($enrollments))
             ->values();
     }
 

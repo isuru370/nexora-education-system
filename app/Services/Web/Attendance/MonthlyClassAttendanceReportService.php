@@ -6,10 +6,28 @@ use App\Models\StudentClass;
 use App\Models\StudentClassEnrollment;
 use App\Models\ClassSchedule;
 use App\Models\StudentAttendance;
+use App\Support\MonthFee;
+use App\Support\PaymentRules;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 class MonthlyClassAttendanceReportService
 {
+    /** no class attended this month, so no fee is taken (Payment Rules) */
+    public const NO_ATTENDANCE = 'noattend';
+
+    /** no fee option on the enrollment: nothing to pay is not "paid" */
+    public const NO_FEE = 'nofee';
+
+    public const FEE_LABELS = [
+        MonthFee::PAID => 'Paid',
+        MonthFee::PARTIAL => 'Partly paid',
+        MonthFee::UNPAID => 'Unpaid',
+        MonthFee::FREE_CARD => 'Free card',
+        self::NO_ATTENDANCE => 'No attendance',
+        self::NO_FEE => 'No fee set',
+    ];
+
     /**
      * Generate monthly class attendance report.
      *
@@ -18,8 +36,15 @@ class MonthlyClassAttendanceReportService
      *   └── Category
      *        └── Students
      */
-    public function generate(string $month): array
+    /**
+     * @param  int|null  $classId  one class only
+     * @param  int|null  $categoryFeeId  one category (class_category_fee) of that class only
+     * @param  Collection|null  $branchIds  only these branches (null = all)
+     */
+    public function generate(string $month, ?int $classId = null, ?int $categoryFeeId = null, ?Collection $branchIds = null): array
     {
+        $branchIds = $branchIds?->map(fn ($id) => (int) $id)->values();
+
         $selectedMonth = Carbon::parse($month)->startOfMonth();
 
         $monthStart = $selectedMonth
@@ -47,6 +72,9 @@ class MonthlyClassAttendanceReportService
             ->where('is_active', true)
             // inactive classes are not in the report
             ->whereHas('studentClass', fn ($query) => $query->where('is_active', true))
+            ->when($branchIds !== null, fn ($query) => $query->whereIn('branch_id', $branchIds))
+            ->when($classId, fn ($query) => $query->where('student_class_id', $classId))
+            ->when($categoryFeeId, fn ($query) => $query->where('class_category_fee_id', $categoryFeeId))
             ->with([
                 'studentClass',
                 'classCategoryFee.category',
@@ -65,7 +93,10 @@ class MonthlyClassAttendanceReportService
         */
 
         $enrollments = StudentClassEnrollment::query()
-            ->whereHas('studentClass', fn ($query) => $query->where('is_active', true))
+            ->whereHas('studentClass', fn ($query) => $query->where('is_active', true)
+                ->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds)))
+            ->when($classId, fn ($query) => $query->where('student_class_id', $classId))
+            ->when($categoryFeeId, fn ($query) => $query->where('class_category_fee_id', $categoryFeeId))
             ->whereDate('enrolled_at', '<=', $monthEnd)
             ->where(function ($query) use ($monthStart) {
                 $query->whereNull('left_at')
@@ -99,6 +130,16 @@ class MonthlyClassAttendanceReportService
                         ->endOfDay(),
                 ]
             )
+            ->when($classId, fn ($query) => $query->whereIn(
+                'student_class_enrollment_id',
+                StudentClassEnrollment::query()->where('student_class_id', $classId)->select('id')
+            ))
+            ->when($branchIds !== null && !$classId, fn ($query) => $query->whereIn(
+                'student_class_enrollment_id',
+                StudentClassEnrollment::query()
+                    ->whereIn('student_class_id', StudentClass::query()->whereIn('branch_id', $branchIds)->select('id'))
+                    ->select('id')
+            ))
             ->with([
                 'student',
                 'classSchedule',
@@ -147,11 +188,15 @@ class MonthlyClassAttendanceReportService
         $classes = StudentClass::query()
             // inactive classes are not in the report
             ->where('is_active', true)
+            ->when($branchIds !== null, fn ($query) => $query->whereIn('branch_id', $branchIds))
+            ->when($classId, fn ($query) => $query->where('id', $classId))
             ->whereHas('enrollments', function ($query) use (
                 $monthStart,
-                $monthEnd
+                $monthEnd,
+                $categoryFeeId
             ) {
                 $query
+                    ->when($categoryFeeId, fn ($q) => $q->where('class_category_fee_id', $categoryFeeId))
                     ->whereDate('enrolled_at', '<=', $monthEnd)
                     ->where(function ($q) use ($monthStart) {
                         $q->whereNull('left_at')
@@ -168,9 +213,11 @@ class MonthlyClassAttendanceReportService
 
                 'enrollments' => function ($query) use (
                     $monthStart,
-                    $monthEnd
+                    $monthEnd,
+                    $categoryFeeId
                 ) {
                     $query
+                        ->when($categoryFeeId, fn ($q) => $q->where('class_category_fee_id', $categoryFeeId))
                         ->whereDate('enrolled_at', '<=', $monthEnd)
                         ->where(function ($q) use ($monthStart) {
                             $q->whereNull('left_at')
@@ -183,6 +230,12 @@ class MonthlyClassAttendanceReportService
                         ->with([
                             'student',
                             'classCategoryFee.category',
+                            'classCategoryFeeOption',
+                            // this month's fee: completed payments FOR the month (any paid day)
+                            'payments' => fn ($payments) => $payments
+                                ->where('status', 'completed')
+                                ->whereBetween('payment_month', [$monthStart, $monthEnd])
+                                ->with('splitSnapshot:id,payment_id,hall_fee,teacher_amount'),
                         ]);
                 },
             ])
@@ -190,6 +243,8 @@ class MonthlyClassAttendanceReportService
             ->get();
 
         $reportClasses = [];
+        $hallFeeNow = MonthFee::hallFeeCache();
+        $noAttendanceRule = PaymentRules::noAttendance();
 
         foreach ($classes as $class) {
 
@@ -357,6 +412,23 @@ class MonthlyClassAttendanceReportService
                         ->unique()
                         ->count();
 
+                    // Day by day: P = came, A = absent, '' = not in the class that day
+                    $attendedDates = $studentAttendance
+                        ->map(fn ($attendance) => $attendance->classSchedule)
+                        ->filter(fn ($schedule) => $schedule
+                            && (int) $schedule->class_category_fee_id === (int) $categoryFeeId)
+                        ->map(fn ($schedule) => Carbon::parse($schedule->class_date)->format('Y-m-d'))
+                        ->unique()
+                        ->flip();
+
+                    $days = $classDays
+                        ->mapWithKeys(fn ($date) => [
+                            $date => !$studentClassDays->contains($date)
+                                ? ''
+                                : (isset($attendedDates[$date]) ? 'P' : 'A'),
+                        ])
+                        ->all();
+
                     $absentDays = max(
                         $studentClassDayCount - $attendedDays,
                         0
@@ -431,11 +503,18 @@ class MonthlyClassAttendanceReportService
                         'is_new_student' =>
                             $isNewStudent,
 
+                        'days' => $days,
+
                         'enrolled_at' =>
                             $enrolledAt
                                 ? $enrolledAt->format('Y-m-d')
                                 : null,
                     ];
+
+                    // this month's fee (Paid / Unpaid / Free card / No attendance / No fee set)
+                    $students[array_key_last($students)] += $this->monthFee(
+                        $enrollment, $class, $selectedMonth, $hallFeeNow($enrollment), $attendedDays, $noAttendanceRule
+                    );
                 }
 
                 /*
@@ -469,12 +548,31 @@ class MonthlyClassAttendanceReportService
                     )
                     : 0;
 
+                $studentRows = collect($students);
+                $fees = [
+                    'month_short' => $selectedMonth->format('M'),
+                    'collected' => round((float) $studentRows->sum('fee_paid'), 2),
+                    // came to class, but the month is not (fully) paid
+                    'came_not_paid' => $studentRows
+                        ->filter(fn ($row) => in_array($row['fee_status'], [MonthFee::UNPAID, MonthFee::PARTIAL], true) && $row['attended'] > 0)
+                        ->count(),
+                ];
+                foreach ([MonthFee::PAID, MonthFee::PARTIAL, MonthFee::UNPAID, MonthFee::FREE_CARD, self::NO_ATTENDANCE, self::NO_FEE] as $status) {
+                    $fees[$status] = $studentRows->where('fee_status', $status)->count();
+                }
+
                 $categories[] = [
+                    'fees' => $fees,
+
                     'category_id' =>
                         $category->id,
 
                     'category_name' =>
                         $category->category_name,
+
+                    'category_fee_id' => (int) $categoryFeeId,
+
+                    'dates' => $classDays->all(),
 
                     'total_students' =>
                         $totalStudents,
@@ -651,6 +749,39 @@ class MonthlyClassAttendanceReportService
 
             'classes' =>
                 $reportClasses,
+        ];
+    }
+
+    /**
+     * The month's fee of one enrollment: status, paid for the month, paid on.
+     */
+    protected function monthFee(StudentClassEnrollment $enrollment, StudentClass $class, Carbon $month, float $hallFee, int $attended, bool $noAttendanceRule): array
+    {
+        $enrollment->setRelation('studentClass', $class);
+        $payments = $enrollment->relationLoaded('payments') ? $enrollment->payments : collect();
+
+        $fee = MonthFee::forEnrollment($enrollment, $payments, $hallFee, $month);
+        $status = $fee['status'];
+
+        if ($status === MonthFee::PAID && $fee['paid'] <= 0 && $fee['payable'] <= 0 && !$enrollment->classCategoryFeeOption) {
+            $status = self::NO_FEE;
+        } elseif ($status === MonthFee::UNPAID && $noAttendanceRule && $attended === 0) {
+            $status = self::NO_ATTENDANCE;
+        }
+
+        return [
+            'fee_status' => $status,
+            'fee_label' => self::FEE_LABELS[$status] ?? ucfirst($status),
+            'fee_payable' => $fee['payable'],
+            'fee_paid' => $fee['paid'],
+            'fee_paid_on' => $payments
+                ->pluck('paid_at')
+                ->filter()
+                ->map(fn ($date) => Carbon::parse($date))
+                ->sort()
+                ->map(fn (Carbon $date) => $date->format('d M'))
+                ->unique()
+                ->implode(', '),
         ];
     }
 }
