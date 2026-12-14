@@ -337,6 +337,12 @@ Route::middleware([
                 '/month-info',
                 [PaymentController::class, 'monthInfo']
             )->name('month-info');
+
+            // A promoted class's previous class: skip all its months to pay
+            Route::post(
+                '/previous-class/{enrollment}/skip',
+                [\App\Http\Controllers\Web\Payment\PromotedClassSkipController::class, 'skip']
+            )->whereNumber('enrollment')->name('previous-class.skip');
         });
 
 

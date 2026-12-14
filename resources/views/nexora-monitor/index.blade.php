@@ -88,8 +88,12 @@
         <div class="tile"><div class="muted">Needs a look</div><div class="n" style="color:#d97706">{{ ($counts['warn'] ?? 0) + ($counts['fail'] ?? 0) }}</div></div>
         <div class="tile"><div class="muted">Down</div><div class="n" style="color:#dc2626">{{ $counts['down'] ?? 0 }}</div></div>
         @if ($first)
-            <div class="tile"><div class="muted">Server disk</div><div style="font-weight:700;margin-top:4px">{{ $value($first, 'disk') }}</div></div>
-            <div class="tile"><div class="muted">Server RAM</div><div style="font-weight:700;margin-top:4px">{{ $value($first, 'memory') }}</div></div>
+            @foreach ($report['server'] ?? [] as $check)
+                <div class="tile" @if ($check['status'] !== 'ok') style="border-color:{{ $check['status'] === 'fail' ? '#ef4444' : '#f59e0b' }}" @endif>
+                    <div class="muted">{{ $check['label'] }}</div>
+                    <div style="font-weight:700;margin-top:4px">{{ $check['value'] }}</div>
+                </div>
+            @endforeach
         @endif
     </div>
 

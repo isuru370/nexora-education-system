@@ -81,14 +81,40 @@
                                     @endforeach
                                 </select>
                             </div>
+                            <div class="date-box">
+                                <i class="bi bi-book"></i>
+                                <select name="class_id" id="mca-class" onchange="this.form.category_fee_id.value=''; this.form.submit()"
+                                    class="hero-select" aria-label="Select class">
+                                    <option value="">All classes</option>
+                                    @foreach ($classOptions as $option)
+                                        <option value="{{ $option['id'] }}" {{ (int) $classId === (int) $option['id'] ? 'selected' : '' }}>{{ $option['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @php $pickedClass = $classOptions->firstWhere('id', $classId); @endphp
+                            <div class="date-box">
+                                <i class="bi bi-tags"></i>
+                                <select name="category_fee_id" onchange="this.form.submit()" class="hero-select"
+                                    aria-label="Select category" {{ $pickedClass ? '' : 'disabled' }}>
+                                    <option value="">All categories</option>
+                                    @foreach ($pickedClass['categories'] ?? [] as $category)
+                                        <option value="{{ $category['id'] }}" {{ (int) $categoryFeeId === (int) $category['id'] ? 'selected' : '' }}>{{ $category['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
                     </form>
 
-                    {{-- ✅ FIXED: $paymentMonth → $month --}}
-                    <a href="{{ route('admin.monthly-class-attendance-report.export', ['month' => $month]) }}"
-                        class="nx-btn nx-btn-light">
-                        <i class="bi bi-file-earmark-excel"></i> Export Excel
-                    </a>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <a href="{{ route('admin.monthly-class-attendance-report.export', $filterQuery) }}"
+                            class="nx-btn nx-btn-light">
+                            <i class="bi bi-file-earmark-excel"></i> Excel
+                        </a>
+                        <a href="{{ route('admin.monthly-class-attendance-report.pdf', $filterQuery) }}"
+                            class="nx-btn nx-btn-light">
+                            <i class="bi bi-file-earmark-pdf"></i> PDF
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -259,6 +285,12 @@
                                         <i class="bi bi-percent"></i>
                                         {{ number_format($category['attendance_rate'], 1) }}%
                                     </span>
+                                    <span class="nx-badge nx-badge-green">Paid {{ $category['fees']['paid'] }}</span>
+                                    <span class="nx-badge nx-badge-red">Unpaid {{ $category['fees']['unpaid'] + $category['fees']['partial'] }}</span>
+                                    @if ($category['fees']['came_not_paid'] > 0)
+                                        <span class="nx-badge nx-badge-red">Came, not paid {{ $category['fees']['came_not_paid'] }}</span>
+                                    @endif
+                                    <span class="nx-badge nx-badge-gray">Rs. {{ number_format($category['fees']['collected'], 2) }}</span>
                                 </div>
                             </div>
 
@@ -273,6 +305,8 @@
                                             <th class="tw:text-center!">Attended</th>
                                             <th class="tw:text-center!">Absent</th>
                                             <th class="tw:text-center!">Attendance %</th>
+                                            <th class="tw:text-center!">{{ $category['fees']['month_short'] }} Fee</th>
+                                            <th class="tw:text-center!">Paid (Rs.)</th>
                                         </tr>
                                     </thead>
 
@@ -323,10 +357,23 @@
                                                         {{ number_format($student['attendance_percentage'], 1) }}%
                                                     </span>
                                                 </td>
+
+                                                @php
+                                                    $feeTone = ['paid' => 'green', 'partial' => 'amber', 'unpaid' => 'red', 'freecard' => 'blue'][$student['fee_status']] ?? 'gray';
+                                                @endphp
+                                                <td class="tw:text-center!">
+                                                    <span class="nx-badge nx-badge-{{ $feeTone }}">{{ $student['fee_label'] }}</span>
+                                                    @if ($student['fee_paid_on'])
+                                                        <span class="cell-sub" style="display:block;">{{ $student['fee_paid_on'] }}</span>
+                                                    @endif
+                                                </td>
+                                                <td class="tw:text-center!">
+                                                    {{ $student['fee_paid'] > 0 ? number_format($student['fee_paid'], 2) : '-' }}
+                                                </td>
                                             </tr>
                                         @empty
                                             <tr>
-                                                <td colspan="6" class="empty-table">
+                                                <td colspan="8" class="empty-table">
                                                     <i class="bi bi-inbox tw:text-[length:calc(1.325rem_+_0.9vw)]! tw:xl:text-[length:2rem]! tw:block! tw:mb-2!"></i>
                                                     <strong class="tw:block!">No students found</strong>
                                                     <span class="cell-sub">No students in this category</span>
