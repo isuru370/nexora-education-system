@@ -81,14 +81,40 @@
                                     @endforeach
                                 </select>
                             </div>
+                            <div class="date-box">
+                                <i class="bi bi-book"></i>
+                                <select name="class_id" id="mca-class" onchange="this.form.category_fee_id.value=''; this.form.submit()"
+                                    class="hero-select" aria-label="Select class">
+                                    <option value="">All classes</option>
+                                    @foreach ($classOptions as $option)
+                                        <option value="{{ $option['id'] }}" {{ (int) $classId === (int) $option['id'] ? 'selected' : '' }}>{{ $option['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @php $pickedClass = $classOptions->firstWhere('id', $classId); @endphp
+                            <div class="date-box">
+                                <i class="bi bi-tags"></i>
+                                <select name="category_fee_id" onchange="this.form.submit()" class="hero-select"
+                                    aria-label="Select category" {{ $pickedClass ? '' : 'disabled' }}>
+                                    <option value="">All categories</option>
+                                    @foreach ($pickedClass['categories'] ?? [] as $category)
+                                        <option value="{{ $category['id'] }}" {{ (int) $categoryFeeId === (int) $category['id'] ? 'selected' : '' }}>{{ $category['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
                     </form>
 
-                    {{-- ✅ FIXED: $paymentMonth → $month --}}
-                    <a href="{{ route('admin.monthly-class-attendance-report.export', ['month' => $month]) }}"
-                        class="nx-btn nx-btn-light">
-                        <i class="bi bi-file-earmark-excel"></i> Export Excel
-                    </a>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <a href="{{ route('admin.monthly-class-attendance-report.export', $filterQuery) }}"
+                            class="nx-btn nx-btn-light">
+                            <i class="bi bi-file-earmark-excel"></i> Excel
+                        </a>
+                        <a href="{{ route('admin.monthly-class-attendance-report.pdf', $filterQuery) }}"
+                            class="nx-btn nx-btn-light">
+                            <i class="bi bi-file-earmark-pdf"></i> PDF
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>

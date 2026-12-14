@@ -7,6 +7,7 @@ use App\Models\StudentClassEnrollment;
 use App\Models\ClassSchedule;
 use App\Models\StudentAttendance;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 class MonthlyClassAttendanceReportService
 {
@@ -18,8 +19,15 @@ class MonthlyClassAttendanceReportService
      *   └── Category
      *        └── Students
      */
-    public function generate(string $month): array
+    /**
+     * @param  int|null  $classId  one class only
+     * @param  int|null  $categoryFeeId  one category (class_category_fee) of that class only
+     * @param  Collection|null  $branchIds  only these branches (null = all)
+     */
+    public function generate(string $month, ?int $classId = null, ?int $categoryFeeId = null, ?Collection $branchIds = null): array
     {
+        $branchIds = $branchIds?->map(fn ($id) => (int) $id)->values();
+
         $selectedMonth = Carbon::parse($month)->startOfMonth();
 
         $monthStart = $selectedMonth
@@ -47,6 +55,9 @@ class MonthlyClassAttendanceReportService
             ->where('is_active', true)
             // inactive classes are not in the report
             ->whereHas('studentClass', fn ($query) => $query->where('is_active', true))
+            ->when($branchIds !== null, fn ($query) => $query->whereIn('branch_id', $branchIds))
+            ->when($classId, fn ($query) => $query->where('student_class_id', $classId))
+            ->when($categoryFeeId, fn ($query) => $query->where('class_category_fee_id', $categoryFeeId))
             ->with([
                 'studentClass',
                 'classCategoryFee.category',
@@ -65,7 +76,10 @@ class MonthlyClassAttendanceReportService
         */
 
         $enrollments = StudentClassEnrollment::query()
-            ->whereHas('studentClass', fn ($query) => $query->where('is_active', true))
+            ->whereHas('studentClass', fn ($query) => $query->where('is_active', true)
+                ->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds)))
+            ->when($classId, fn ($query) => $query->where('student_class_id', $classId))
+            ->when($categoryFeeId, fn ($query) => $query->where('class_category_fee_id', $categoryFeeId))
             ->whereDate('enrolled_at', '<=', $monthEnd)
             ->where(function ($query) use ($monthStart) {
                 $query->whereNull('left_at')
@@ -99,6 +113,16 @@ class MonthlyClassAttendanceReportService
                         ->endOfDay(),
                 ]
             )
+            ->when($classId, fn ($query) => $query->whereIn(
+                'student_class_enrollment_id',
+                StudentClassEnrollment::query()->where('student_class_id', $classId)->select('id')
+            ))
+            ->when($branchIds !== null && !$classId, fn ($query) => $query->whereIn(
+                'student_class_enrollment_id',
+                StudentClassEnrollment::query()
+                    ->whereIn('student_class_id', StudentClass::query()->whereIn('branch_id', $branchIds)->select('id'))
+                    ->select('id')
+            ))
             ->with([
                 'student',
                 'classSchedule',
@@ -147,11 +171,15 @@ class MonthlyClassAttendanceReportService
         $classes = StudentClass::query()
             // inactive classes are not in the report
             ->where('is_active', true)
+            ->when($branchIds !== null, fn ($query) => $query->whereIn('branch_id', $branchIds))
+            ->when($classId, fn ($query) => $query->where('id', $classId))
             ->whereHas('enrollments', function ($query) use (
                 $monthStart,
-                $monthEnd
+                $monthEnd,
+                $categoryFeeId
             ) {
                 $query
+                    ->when($categoryFeeId, fn ($q) => $q->where('class_category_fee_id', $categoryFeeId))
                     ->whereDate('enrolled_at', '<=', $monthEnd)
                     ->where(function ($q) use ($monthStart) {
                         $q->whereNull('left_at')
@@ -168,9 +196,11 @@ class MonthlyClassAttendanceReportService
 
                 'enrollments' => function ($query) use (
                     $monthStart,
-                    $monthEnd
+                    $monthEnd,
+                    $categoryFeeId
                 ) {
                     $query
+                        ->when($categoryFeeId, fn ($q) => $q->where('class_category_fee_id', $categoryFeeId))
                         ->whereDate('enrolled_at', '<=', $monthEnd)
                         ->where(function ($q) use ($monthStart) {
                             $q->whereNull('left_at')
@@ -357,6 +387,23 @@ class MonthlyClassAttendanceReportService
                         ->unique()
                         ->count();
 
+                    // Day by day: P = came, A = absent, '' = not in the class that day
+                    $attendedDates = $studentAttendance
+                        ->map(fn ($attendance) => $attendance->classSchedule)
+                        ->filter(fn ($schedule) => $schedule
+                            && (int) $schedule->class_category_fee_id === (int) $categoryFeeId)
+                        ->map(fn ($schedule) => Carbon::parse($schedule->class_date)->format('Y-m-d'))
+                        ->unique()
+                        ->flip();
+
+                    $days = $classDays
+                        ->mapWithKeys(fn ($date) => [
+                            $date => !$studentClassDays->contains($date)
+                                ? ''
+                                : (isset($attendedDates[$date]) ? 'P' : 'A'),
+                        ])
+                        ->all();
+
                     $absentDays = max(
                         $studentClassDayCount - $attendedDays,
                         0
@@ -431,6 +478,8 @@ class MonthlyClassAttendanceReportService
                         'is_new_student' =>
                             $isNewStudent,
 
+                        'days' => $days,
+
                         'enrolled_at' =>
                             $enrolledAt
                                 ? $enrolledAt->format('Y-m-d')
@@ -475,6 +524,10 @@ class MonthlyClassAttendanceReportService
 
                     'category_name' =>
                         $category->category_name,
+
+                    'category_fee_id' => (int) $categoryFeeId,
+
+                    'dates' => $classDays->all(),
 
                     'total_students' =>
                         $totalStudents,

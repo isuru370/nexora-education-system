@@ -13,13 +13,13 @@ class MonthlyClassAttendanceReportExport implements FromArray, WithStyles
     protected string $month;
     protected array $report;
 
-    public function __construct(string $month)
+    public function __construct(string $month, ?int $classId = null, ?int $categoryFeeId = null, ?\Illuminate\Support\Collection $branchIds = null)
     {
         $this->month = $month;
 
         $service = app(MonthlyClassAttendanceReportService::class);
 
-        $this->report = $service->generate($this->month);
+        $this->report = $service->generate($this->month, $classId, $categoryFeeId, $branchIds);
     }
 
     /**
