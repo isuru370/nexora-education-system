@@ -130,6 +130,45 @@ document.addEventListener('DOMContentLoaded', function () {
     |--------------------------------------------------------------------------
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Promoted class: skip the previous class's months / Undo
+    |--------------------------------------------------------------------------
+    */
+
+    document.getElementById('classes-card-container')?.addEventListener('click', async function (event) {
+        const skipBtn = event.target.closest('[data-skip-previous]');
+        const undoBtn = event.target.closest('[data-undo-skip]');
+        if (!skipBtn && !undoBtn) return;
+
+        const url = skipBtn
+            ? @json(route('new-payment.previous-class.skip', ['enrollment' => '__ID__'])).replace('__ID__', skipBtn.dataset.skipPrevious)
+            : @json(route('new-payment.previous-class.undo', ['skip' => '__ID__'])).replace('__ID__', undoBtn.dataset.undoSkip);
+
+        const question = skipBtn
+            ? 'Skip the previous class months (' + skipBtn.dataset.months + ')? They will not be paid, and the new class is shown.'
+            : 'Undo the skip? The previous class comes back with its months to pay.';
+        if (!window.confirm(question)) return;
+
+        const button = skipBtn || undoBtn;
+        button.disabled = true;
+
+        try {
+            const response = await fetch(url, {
+                method: skipBtn ? 'POST' : 'DELETE',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+            });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'success') {
+                throw new Error(result.message || 'Could not do that.');
+            }
+            await readStudent(currentStudent ? currentStudent.custom_id : '', currentMarkMethod);
+        } catch (error) {
+            alert(error.message);
+            button.disabled = false;
+        }
+    });
+
     async function readStudent(code, markMethod) {
 
         code = String(code || '').trim();
@@ -341,6 +380,41 @@ document.addEventListener('DOMContentLoaded', function () {
 
             /*
             |--------------------------------------------------------------------------
+            | Promoted class: the previous class's months to pay (Skip) / skipped (Undo)
+            |--------------------------------------------------------------------------
+            */
+
+            let previousHtml = '';
+            const dueMonths = item.previous_due_months || [];
+
+            if (item.previous_class && dueMonths.length) {
+                previousHtml = `
+                    <div style="margin:12px 16px 0;padding:12px;border-radius:10px;border:1px solid #fcd34d;background:#fffbeb;color:#78350f;font-size:.875rem">
+                        <div><i class="bi bi-arrow-up-circle"></i> <strong>Previous class</strong> (promoted). To pay:</div>
+                        <div style="font-weight:700;margin:4px 0">${dueMonths.map(m => escapeHtml(m.name)).join(', ')}</div>
+                        <div style="font-size:.78rem;margin-bottom:8px">Pay these months, or skip them all. Then the new class is shown.</div>
+                        <button type="button" class="nx-btn nx-btn-light" data-skip-previous="${item.enrollment_id}"
+                            data-months="${escapeHtml(dueMonths.map(m => m.name).join(', '))}">
+                            <i class="bi bi-skip-forward"></i> Skip previous class
+                        </button>
+                    </div>
+                `;
+            } else if (item.previous_skip) {
+                const skip = item.previous_skip;
+                previousHtml = `
+                    <div style="margin:12px 16px 0;padding:12px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;font-size:.875rem">
+                        <i class="bi bi-skip-forward"></i>
+                        Previous class ${escapeHtml(skip.class_name || '')}: ${escapeHtml((skip.months || []).join(', '))} skipped
+                        ${skip.by ? 'by ' + escapeHtml(skip.by) : ''} ${skip.at ? '(' + escapeHtml(skip.at) + ')' : ''}
+                        <button type="button" class="nx-btn nx-btn-light" style="margin-left:8px" data-undo-skip="${skip.id}">
+                            <i class="bi bi-arrow-counterclockwise"></i> Undo
+                        </button>
+                    </div>
+                `;
+            }
+
+            /*
+            |--------------------------------------------------------------------------
             | Card
             |--------------------------------------------------------------------------
             */
@@ -388,6 +462,8 @@ document.addEventListener('DOMContentLoaded', function () {
                                 </div>
                             </div>
                         </div>
+
+                        ${previousHtml}
 
                         {{-- =====================================================
                              Class Details

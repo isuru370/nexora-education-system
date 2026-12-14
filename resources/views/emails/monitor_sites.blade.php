@@ -54,7 +54,10 @@
     @php($first = collect($report['sites'])->first(fn ($s) => $s['health']))
     @if ($first)
         <p style="margin: 16px 0 0; color: #334155; font-size: 13px;">
-            Server: disk {{ $value($first, 'disk') }} &middot; RAM {{ $value($first, 'memory') }} &middot; CPU {{ $value($first, 'load') }}
+            <strong>Server (all institutes):</strong>
+            @foreach ($report['server'] ?? [] as $check)
+                {{ $check['label'] }} <span style="color:{{ $check['status'] === 'ok' ? '#334155' : ($check['status'] === 'fail' ? '#991b1b' : '#92400e') }}">{{ $check['value'] }}</span>@if (!$loop->last) &middot; @endif
+            @endforeach
         </p>
     @endif
 

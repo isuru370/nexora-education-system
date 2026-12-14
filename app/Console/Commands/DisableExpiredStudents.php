@@ -13,12 +13,20 @@ class DisableExpiredStudents extends Command
 {
     protected $signature = 'disable:expired-students';
 
-    protected $description = 'Disable students with no attendance for the last 2 months';
+    protected $description = 'Disable students with no attendance for the last N months (Auto-disabled Students setting, default 2; can be off)';
 
     public function handle(StudentAutoDisableService $service)
     {
+        // Students > Auto-disabled Students: on / off, and after how many months
+        if (!\App\Support\StudentAutoDisableRule::enabled()) {
+            $this->info('Auto-disable is off for this institute. Nobody was disabled.');
+
+            return ConsoleCommand::SUCCESS;
+        }
+
+        // (named "two months" from when it was always 2; now the setting)
         $twoMonthsAgo = Carbon::now()
-            ->subMonths(2)
+            ->subMonths(\App\Support\StudentAutoDisableRule::months())
             ->startOfDay();
 
         /*
@@ -56,6 +64,13 @@ class DisableExpiredStudents extends Command
             ->where('student_disable', false)
             ->where('is_active', true)
             ->whereIn('branch_id', $readyBranchIds)
+            // Re-activated (Auto-disabled Students page / nexora:reactivate-
+            // auto-disabled) in the last 2 months: not disabled again the
+            // next night - they get 2 months to come back to class
+            ->whereNotIn('id', \Illuminate\Support\Facades\DB::table('student_auto_disables')
+                ->whereNotNull('reactivated_at')
+                ->where('reactivated_at', '>=', $twoMonthsAgo)
+                ->select('student_id'))
 
             // At least one active enrollment older than 2 months - in THIS system.
             // An enrollment imported from an old system keeps its old enrolled_at,
