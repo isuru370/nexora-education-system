@@ -202,7 +202,7 @@
                         ['Monthly Report', 'bi-file-earmark-bar-graph', 'monthly-report.index', ['monthly-report.*'], $canMonthlyReport],
                         ['Teacher Collection', 'bi-file-earmark-person', 'reports.teacher-collection.index', ['reports.teacher-collection.*'], $canTeacherReport],
                         ['Card Scan vs Manual', 'bi-qr-code-scan', 'reports.manual-attendance.index', ['reports.manual-attendance.*'], $canMonthlyClassAttendanceReport],
-                        ['Class Attendance', 'bi-calendar-check', 'admin.monthly-class-attendance-report.index', ['admin.monthly-class-attendance-report.*'], $canMonthlyClassAttendanceReport],
+                        ['Class Attendance', 'bi-calendar-check', 'admin.monthly-class-attendance-report.index', ['admin.monthly-class-attendance-report.*'], $isBranchAdmin],
                         ['Monthly Collection', 'bi-cash-stack', 'reports.monthly-collection.index', ['reports.monthly-collection.*'], $canPaymentCollectionReport],
                         ['Branch-wise Collection', 'bi-diagram-3', 'reports.branch-collection.index', ['reports.branch-collection.*'], $canBranchCollectionReport],
                         ['Annual Report', 'bi-calendar-range', 'reports.annual.index', ['reports.annual.*'], $canAnnualReport],
