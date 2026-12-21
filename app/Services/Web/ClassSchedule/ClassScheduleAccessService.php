@@ -236,7 +236,9 @@ class ClassScheduleAccessService
      * restricted to accessible branches.
      */
     public function getActivePattern(
-        int $studentClassId
+        int $studentClassId,
+        ?string $classDate = null,
+        ?int $categoryFeeId = null
     ): ?ClassSchedulePattern {
         $studentClass = StudentClass::findOrFail(
             $studentClassId
@@ -244,7 +246,7 @@ class ClassScheduleAccessService
 
         $this->assertClassAccess($studentClass);
 
-        return $this->applyBranchAccess(
+        $patterns = $this->applyBranchAccess(
             ClassSchedulePattern::query()
         )
             ->where(
@@ -252,7 +254,28 @@ class ClassScheduleAccessService
                 $studentClassId
             )
             ->active()
-            ->first();
+            ->orderBy('id')
+            ->get();
+
+        if ($classDate === null) {
+            return $patterns->first();
+        }
+
+        /*
+         * A class can have several active patterns: one per category, and a
+         * timetable change keeps the old one (to the day before) next to the
+         * new one. Take the one whose dates hold the class date, of the same
+         * category when there is one; otherwise the first, as before (its
+         * dates then give the error message).
+         */
+        $covering = $patterns->filter(
+            fn ($pattern) => $this->validatePatternDateRange($pattern, $classDate)
+        );
+
+        return $covering->first(fn ($pattern) => $categoryFeeId !== null && (int) $pattern->class_category_fee_id === $categoryFeeId)
+            ?? $covering->first()
+            ?? $patterns->first(fn ($pattern) => $categoryFeeId !== null && (int) $pattern->class_category_fee_id === $categoryFeeId)
+            ?? $patterns->first();
     }
 
     /**

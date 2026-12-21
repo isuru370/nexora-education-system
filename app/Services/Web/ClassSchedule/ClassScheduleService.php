@@ -31,9 +31,9 @@ class ClassScheduleService
         return $this->accessService->accessibleBranchIds();
     }
 
-    public function getActivePattern(int $studentClassId)
+    public function getActivePattern(int $studentClassId, ?string $classDate = null, ?int $categoryFeeId = null)
     {
-        return $this->accessService->getActivePattern($studentClassId);
+        return $this->accessService->getActivePattern($studentClassId, $classDate, $categoryFeeId);
     }
 
     /** true when the class date is inside the pattern's start / end date */
