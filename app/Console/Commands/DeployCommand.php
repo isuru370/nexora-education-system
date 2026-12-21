@@ -319,7 +319,8 @@ class DeployCommand extends Command
 
         if ($ready) {
             $this->newLine();
-            $this->line('  Remember the cron job for scheduled tasks (backups, class status, expired students):');
+            $this->line('  Scheduled tasks (backups, class status, expired students) run in the scheduler container.');
+            $this->line('  Without Docker, add the cron job instead:');
             $this->line('  <fg=gray>* * * * * cd ' . base_path() . ' && php artisan schedule:run >> /dev/null 2>&1</>');
         }
 
