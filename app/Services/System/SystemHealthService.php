@@ -90,14 +90,14 @@ class SystemHealthService
     {
         $last = Cache::get(self::HEARTBEAT_KEY);
         if (!$last) {
-            return [self::FAIL, 'Never ran', 'The scheduler (schedule:run) is not running: backups, class closing and reminders do not happen. Check Coolify > Scheduled Tasks.'];
+            return [self::FAIL, 'Never ran', 'The scheduler is not running: backups, class closing and reminders do not happen. Check the scheduler container (Coolify > app > Logs > scheduler).'];
         }
 
         $minutes = (int) Carbon::parse($last)->diffInMinutes(now(), true);
         $value = $minutes <= 1 ? 'Ran just now' : "Last ran {$minutes} min ago";
 
         if ($minutes > 30) {
-            return [self::FAIL, $value, 'The scheduler stopped. Check Coolify > Scheduled Tasks (php artisan schedule:run, every minute).'];
+            return [self::FAIL, $value, 'The scheduler stopped. Check the scheduler container (Coolify > app > Logs > scheduler); without Docker, the schedule:run cron job.'];
         }
 
         return [$minutes > 5 ? self::WARN : self::OK, $value, null];
