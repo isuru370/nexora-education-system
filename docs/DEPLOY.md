@@ -58,13 +58,20 @@ then `php artisan key:generate` (only if `APP_KEY` is empty) and `php artisan ne
 | `--seed` | Run the seeders again (resets the super admin password to the `.env` value) |
 | `--no-optimize` | Skip the cache rebuild |
 
-### Cron (once per server)
+### Scheduler
+
+Runs the daily backup, class status updates and expired-student checks.
+
+**Docker / Coolify:** the `scheduler` service in `docker-compose.yaml` runs
+`php artisan schedule:work`. Do not also add a Coolify Scheduled Task for
+`schedule:run` (every task would run twice). When moving an existing site to
+the scheduler container, turn its Coolify Scheduled Task OFF first, then deploy.
+
+**Without Docker:** add the cron job (once per server):
 
 ```
 * * * * * cd /path/to/project && php artisan schedule:run >> /dev/null 2>&1
 ```
-
-Runs the daily backup, class status updates and expired-student checks.
 
 ### Features for one institute only
 
