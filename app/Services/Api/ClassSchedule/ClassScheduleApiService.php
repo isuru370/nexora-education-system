@@ -273,7 +273,9 @@ class ClassScheduleApiService
     public function createSchedule(array $data)
     {
         $pattern = $this->scheduleService->getActivePattern(
-            $data['student_class_id']
+            $data['student_class_id'],
+            $data['class_date'],
+            (int) $data['class_category_fee_id']
         );
 
         if (!$pattern) {
@@ -348,7 +350,9 @@ class ClassScheduleApiService
         );
 
         $pattern = $this->scheduleService->getActivePattern(
-            $schedule->student_class_id
+            $schedule->student_class_id,
+            $data['class_date'],
+            (int) $data['class_category_fee_id']
         );
 
         if (!$pattern) {

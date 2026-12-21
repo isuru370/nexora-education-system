@@ -181,7 +181,11 @@ class ClassScheduleController extends Controller
                 201
             );
         } catch (Throwable $e) {
-            report($e);
+            // a RuntimeException here is the message for the user (wrong date,
+            // day already there...), not a fault: no error in the log
+            if (!$e instanceof \RuntimeException) {
+                report($e);
+            }
 
             return $this->errorResponse(
                 \App\Support\ErrorDetail::safe($e),
@@ -240,7 +244,11 @@ class ClassScheduleController extends Controller
                 $schedule
             );
         } catch (Throwable $e) {
-            report($e);
+            // a RuntimeException here is the message for the user (wrong date,
+            // day already there...), not a fault: no error in the log
+            if (!$e instanceof \RuntimeException) {
+                report($e);
+            }
 
             return $this->errorResponse(
                 \App\Support\ErrorDetail::safe($e),
