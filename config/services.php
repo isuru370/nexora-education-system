@@ -116,6 +116,12 @@ return [
         // "Success Academy=https://successedu.nexorait.lk, Sigma=https://..."
         'monitor_password' => env('NEXORA_MONITOR_PASSWORD', ''),
         'monitor_sites' => env('NEXORA_MONITOR_SITES', ''),
+
+        // NexoraLMS (feature "lms"): the secret the LMS sends to read
+        // /api/lms/teachers (empty = 404), and this institute's LMS site
+        // for the admin menu link, e.g. https://savidya.nexoralms.com
+        'lms_key' => env('NEXORA_LMS_KEY', ''),
+        'lms_url' => env('NEXORA_LMS_URL', ''),
     ],
 
     'firebase' => [
