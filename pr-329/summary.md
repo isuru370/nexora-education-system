@@ -1,0 +1,11 @@
+148 screenshots, **7 changed** (left: before, right: after)
+
+| Page | Height | Changed | First element that differs |
+|---|---|---|---|
+| desktop__display | 900px → 900px | 2.77% | `div#idle.screen.on` 1366×900@0,0 → 1366×900@0,0 gap: 18px → normal |
+| desktop__app_setup_qr | 967px → 967px | 1.78% |  |
+| mobile__admin_extra_incomes | 1692px → 1692px | 0.09% | moved `span.stat-change-note` 92×14@193,1174 → 92×14@189,1174  after `span.stat-change.neutral` 67×15@106,1046 → 66×15@106,1046  |
+| mobile__admin_organizer_payments | 1933px → 1933px | 0.09% | moved `span.stat-change-note` 59×14@135,1050 → 59×14@134,1050  |
+| mobile__admin_exams | 1586px → 1586px | 0.08% | moved `span.stat-change-note` 35×14@169,322 → 35×14@168,322  |
+| mobile__admin_exams_check_hall_availability | 1586px → 1586px | 0.08% | moved `span.stat-change-note` 35×14@169,322 → 35×14@168,322  |
+| mobile__admin_activity_logs | 1733px → 1733px | 0.06% | moved `span.stat-change-note` 42×14@161,763 → 42×14@159,763  |
