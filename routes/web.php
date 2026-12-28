@@ -2528,6 +2528,15 @@ Route::middleware([
 
 /*
 |--------------------------------------------------------------------------
+| NexoraLMS (feature lms, Admin): open this institute's online classes site
+|--------------------------------------------------------------------------
+*/
+Route::get('/lms', \App\Http\Controllers\Lms\OpenLmsController::class)
+    ->middleware(['auth', 'user.active', 'feature:lms', 'role:ADMIN'])
+    ->name('lms.open');
+
+/*
+|--------------------------------------------------------------------------
 | Bulk SMS (feature bulk_sms, Admin): one message to guardians, with the cost
 |--------------------------------------------------------------------------
 */
