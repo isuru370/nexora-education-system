@@ -66,7 +66,12 @@ return [
             'secret' => env('BACKUP_R2_SECRET_KEY'),
             'region' => env('BACKUP_R2_REGION', 'auto'),
             'bucket' => env('BACKUP_R2_BUCKET'),
-            'endpoint' => env('BACKUP_R2_ENDPOINT'),
+            // "xxxx.r2.cloudflarestorage.com" works too: https:// is added if missing.
+            'endpoint' => (function (?string $url) {
+                $url = trim((string) $url, " /");
+
+                return $url === '' ? null : (preg_match('#^https?://#i', $url) ? $url : 'https://' . $url);
+            })(env('BACKUP_R2_ENDPOINT')),
             'use_path_style_endpoint' => true,
             // R2 has no per-file permissions (ACLs); the bucket itself is private.
             'retain_visibility' => false,
