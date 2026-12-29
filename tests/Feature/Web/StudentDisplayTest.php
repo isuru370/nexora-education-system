@@ -41,6 +41,23 @@ class StudentDisplayTest extends TestCase
 
     }
 
+    public function test_the_page_works_on_old_tablets(): void
+    {
+        // Android 4.4 tablets have old Chrome: an ES5 script, and CSS without
+        // inset, flex gap or variables (clamp / min always after a fallback).
+        $html = $this->actingAs($this->inst['cashier'])->get(route('student-display.index'))->assertOk()->getContent();
+        $js = substr($html, strpos($html, '<script>'), strpos($html, '</script>') - strpos($html, '<script>'));
+        $css = substr($html, strpos($html, '<style>'), strpos($html, '</style>') - strpos($html, '<style>'));
+
+        foreach (['/=>/', '/`/', '/\?\?/', '/\?\./', '/\basync\s/', '/\bawait\s/', '/\bfetch\(/', '/\bconst\s/', '/\blet\s/'] as $modern) {
+            $this->assertDoesNotMatchRegularExpression($modern, $js, "modern JS: {$modern}");
+        }
+        foreach (['inset:', 'gap:', 'var(--'] as $modern) {
+            $this->assertStringNotContainsString($modern, $css, "modern CSS: {$modern}");
+        }
+        $this->assertStringContainsString('XMLHttpRequest', $js);
+    }
+
     public function test_an_app_scan_and_payment_show_on_the_cashiers_display_only(): void
     {
         $cashier = $this->inst['cashier'];

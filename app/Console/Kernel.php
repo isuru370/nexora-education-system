@@ -54,6 +54,14 @@ class Kernel extends ConsoleKernel
             ->dailyAt('02:15')
             ->timezone('Asia/Colombo');
 
+        // Student photos / uploads -> Cloudflare R2 (only new and changed
+        // files). Does nothing until BACKUP_R2_* is set.
+        $schedule->command('backup:files')
+            ->dailyAt('02:45')
+            ->timezone('Asia/Colombo')
+            ->withoutOverlapping(120)
+            ->when(fn () => \App\Services\Backup\FileBackupService::configured());
+
         // "Promote Class": close the old class on the new class's start date
         $schedule->command('nexora:apply-class-promotions')->hourly();
 
