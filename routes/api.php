@@ -57,6 +57,11 @@ Route::get('/system-health', [\App\Http\Controllers\Api\System\SystemHealthApiCo
     ->middleware('throttle:30,1')
     ->name('api.system-health');
 
+// NexoraLMS reads the teachers (feature "lms", header X-Lms-Key; else 404)
+Route::get('/lms/teachers', \App\Http\Controllers\Api\Lms\LmsTeachersController::class)
+    ->middleware(['feature:lms', 'throttle:30,1'])
+    ->name('api.lms.teachers');
+
 // 10 attempts per minute per IP (stops password guessing)
 Route::post(
     '/login',

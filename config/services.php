@@ -116,10 +116,24 @@ return [
         // "Success Academy=https://successedu.nexorait.lk, Sigma=https://..."
         'monitor_password' => env('NEXORA_MONITOR_PASSWORD', ''),
         'monitor_sites' => env('NEXORA_MONITOR_SITES', ''),
+
+        // NexoraLMS (feature "lms"): the secret the LMS sends to read
+        // /api/lms/teachers (empty = 404), and this institute's LMS site
+        // for the admin menu link, e.g. https://savidya.nexoralms.com
+        'lms_key' => env('NEXORA_LMS_KEY', ''),
+        'lms_url' => env('NEXORA_LMS_URL', ''),
     ],
 
     'firebase' => [
         'project_id' => env('FIREBASE_PROJECT_ID'),
+    ],
+
+    // php artisan backup:files (photos and uploads to Cloudflare R2)
+    'backup_files' => [
+        // This institute's folder in the bucket, e.g. "savidya". Empty: the site's host name.
+        'folder' => env('BACKUP_R2_FOLDER'),
+        // Deleted or replaced files are kept this many days, then removed.
+        'keep_days' => (int) env('BACKUP_R2_KEEP_DAYS', 14),
     ],
 
     'google_drive' => [
