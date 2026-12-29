@@ -50,6 +50,15 @@ return [
         'description' => 'Administration > Bulk SMS: one message to guardians (all / grade / teacher), Rs. 0.70 per SMS.',
     ],
 
+    // NexoraLMS (online classes) for this institute: the LMS can read the
+    // teachers list (GET /api/lms/teachers with NEXORA_LMS_KEY) and admins get
+    // an "Online classes (LMS)" link (NEXORA_LMS_URL). Physical classes,
+    // payments and salaries do not change: online income stays in the LMS.
+    'lms' => [
+        'name' => 'Online classes (LMS)',
+        'description' => 'Connects this institute to its NexoraLMS site: teachers can be brought online. Physical classes and salaries do not change.',
+    ],
+
     // Only edu.nexorait.lk (the product site). Institutes: "/" goes to login.
     'landing_page' => [
         'name' => 'Landing page',
