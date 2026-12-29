@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Services\Lms\LmsMoney;
 use App\Services\Web\Dashboard\DashboardService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -28,9 +29,15 @@ class DashboardController extends Controller
 
     protected function adminDashboard(): View
     {
+        // Feature "lms": this month's online money, shown beside (never inside)
+        // the physical numbers. Admins only; cached, so the page stays fast.
+        $lms = app(LmsMoney::class);
+
         return view(
             'dashboard.index',
-            $this->dashboardService->getDashboardData()
+            $this->dashboardService->getDashboardData() + [
+                'lmsMonth' => $lms->available() ? $lms->month(now()->format('Y-m')) : null,
+            ]
         );
     }
 

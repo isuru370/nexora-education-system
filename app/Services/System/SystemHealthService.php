@@ -31,6 +31,9 @@ class SystemHealthService
         $checks = [
             $this->guard('scheduler', 'Scheduler', fn () => $this->scheduler()),
             $this->guard('backup', 'Database backup (Google Drive)', fn () => $this->backup()),
+            ...(\App\Services\Backup\FileBackupService::configured()
+                ? [$this->guard('files_backup', 'Photos backup (Cloudflare R2)', fn () => $this->filesBackup())]
+                : []),
             $this->guard('folders', 'Storage folders writable', fn () => $this->folders()),
             $this->guard('disk', 'Server disk', fn () => $this->disk()),
             $this->guard('memory', 'Server RAM', fn () => $this->memory()),
@@ -126,6 +129,36 @@ class SystemHealthService
         }
 
         return [self::OK, "OK ({$when})", $last->file_name];
+    }
+
+    /** backup:files (photos to R2): last run, like the database backup */
+    private function filesBackup(): array
+    {
+        $last = BackupLog::query()->where('action', 'files')->latest('id')->first();
+        if (!$last) {
+            return [self::WARN, 'No backup yet', 'The photo backup runs at 2:45 AM. Run: php artisan backup:files'];
+        }
+
+        $at = Carbon::parse($last->completed_at ?? $last->started_at ?? $last->created_at);
+        $when = $at->timezone('Asia/Colombo')->format('d M, h:i A');
+
+        if ($last->status === 'failed') {
+            return [self::FAIL, "Failed ({$when})", mb_substr((string) $last->message, 0, 300)];
+        }
+
+        if ($last->status !== 'success') {
+            return [$at->lt(now()->subHours(3)) ? self::FAIL : self::WARN, "Did not finish ({$when})", 'Started but not finished.'];
+        }
+
+        if ($at->lt(now()->subHours(26))) {
+            return [self::FAIL, "Last OK {$when}", 'No photo backup in the last 26 hours.'];
+        }
+
+        if (str_contains((string) $last->message, 'Warning:')) {
+            return [self::WARN, "OK with a warning ({$when})", mb_substr((string) $last->message, 0, 300)];
+        }
+
+        return [self::OK, "OK ({$when})", null];
     }
 
     /** Root-owned cache files stop the site (500); see storage / bootstrap/cache */
