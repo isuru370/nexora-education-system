@@ -191,6 +191,7 @@
                         ['Institute Expenses', 'bi-dash-circle-fill', 'admin.institute-expenses.index', ['admin.institute-expenses.*'], $canInstituteExpenses],
                         ['Institute Income', 'bi-bar-chart-line-fill', 'reports.institute-income.index', ['reports.institute-income.*'], $canInstituteIncome],
                         ['Receipts', 'bi-receipt', 'receipts.index', ['receipts.*'], $canReceipts],
+                        ['Online Payments (LMS)', 'bi-globe2', 'lms.online-payments', ['lms.online-payments'], $hasLms && $isAdmin],
                         ['Offline Sync', 'bi-cloud-arrow-up', 'offline-sync.index', ['offline-sync.*'], $isBranchAdmin],
                     ],
                 ],

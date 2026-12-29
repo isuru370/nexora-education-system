@@ -223,6 +223,31 @@
             </div>
         </div>
 
+        {{-- Feature "lms" (Admins): this month, physical and online side by side --}}
+        @if (! empty($lmsMonth))
+            @php
+                $physicalMonth = (float) ($stats['monthlyIncome'] ?? $monthlyIncome ?? 0);
+                $onlineMonth = $lmsMonth['ok'] ? (float) $lmsMonth['data']['total_income'] : null;
+            @endphp
+            <a href="{{ route('lms.online-payments') }}" class="nx-card lms-band tw:mb-6!">
+                <div class="stat-icon-wrapper icon-blue"><i class="bi bi-globe2"></i></div>
+                <div class="tw:grow!">
+                    <span class="stat-label">{{ now()->format('F') }} Income · Physical + Online</span>
+                    @if ($onlineMonth === null)
+                        <div class="lms-band-amount">{{ $money($physicalMonth) }}</div>
+                        <small class="cell-sub">Physical only · the LMS could not be reached right now</small>
+                    @else
+                        <div class="lms-band-amount">{{ $money($physicalMonth + $onlineMonth) }}</div>
+                        <small class="cell-sub">
+                            Physical {{ $money($physicalMonth) }} &middot; Online {{ $money($onlineMonth) }}
+                            &middot; online profit {{ $money($lmsMonth['data']['profit']) }}
+                        </small>
+                    @endif
+                </div>
+                <span class="lms-band-link">Online payments <i class="bi bi-arrow-right"></i></span>
+            </a>
+        @endif
+
         {{-- ===================================================== --}}
         {{-- QUICK ACTIONS --}}
         {{-- ===================================================== --}}
@@ -832,6 +857,12 @@
 
 @push('styles')
     <style>
+        /* LMS month band (feature lms) */
+        .dashboard-page .lms-band { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; text-decoration: none; color: inherit; border-left: 4px solid var(--nx-blue); }
+        .dashboard-page .lms-band:hover { box-shadow: var(--nx-shadow); }
+        .dashboard-page .lms-band-amount { font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
+        .dashboard-page .lms-band-link { font-size: .82rem; font-weight: 700; color: var(--nx-blue); white-space: nowrap; }
+
         .dashboard-page {
             --nx-navy: #141c3a;
             --nx-blue: #2563eb;
