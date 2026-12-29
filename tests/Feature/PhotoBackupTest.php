@@ -257,6 +257,26 @@ class PhotoBackupTest extends TestCase
         $this->assertSame('fail', $check()['status']);
     }
 
+    public function test_the_endpoint_works_without_https(): void
+    {
+        $endpoint = function (?string $value) {
+            putenv($value === null ? 'BACKUP_R2_ENDPOINT' : "BACKUP_R2_ENDPOINT={$value}");
+            $_ENV['BACKUP_R2_ENDPOINT'] = $_SERVER['BACKUP_R2_ENDPOINT'] = $value;
+            if ($value === null) {
+                unset($_ENV['BACKUP_R2_ENDPOINT'], $_SERVER['BACKUP_R2_ENDPOINT']);
+            }
+
+            return (require config_path('filesystems.php'))['disks']['backup_r2']['endpoint'];
+        };
+
+        $this->assertSame('https://acc.r2.cloudflarestorage.com', $endpoint('acc.r2.cloudflarestorage.com'));
+        $this->assertSame('https://acc.r2.cloudflarestorage.com', $endpoint(' acc.r2.cloudflarestorage.com/ '));
+        $this->assertSame('https://acc.r2.cloudflarestorage.com', $endpoint('https://acc.r2.cloudflarestorage.com'));
+        $this->assertSame('http://127.0.0.1:9000', $endpoint('http://127.0.0.1:9000'));
+        $this->assertNull($endpoint(''));
+        $endpoint(null);
+    }
+
     public function test_it_is_scheduled_after_the_database_backup(): void
     {
         $this->artisan('schedule:list')->expectsOutputToContain('backup:files')->assertSuccessful();
