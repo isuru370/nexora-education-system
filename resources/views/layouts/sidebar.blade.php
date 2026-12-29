@@ -96,6 +96,7 @@
             $hasCourses = \App\Support\Features::enabled('courses');
             $hasWelfare = \App\Support\Features::enabled('welfare');
             $hasBulkSms = \App\Support\Features::enabled('bulk_sms');
+            $hasLms = \App\Support\Features::enabled('lms') && config('services.nexora.lms_url');
 
             $newFeedback = 0;
             if ($isSuperAdmin && \Illuminate\Support\Facades\Schema::hasTable('app_feedback')) {
@@ -190,6 +191,7 @@
                         ['Institute Expenses', 'bi-dash-circle-fill', 'admin.institute-expenses.index', ['admin.institute-expenses.*'], $canInstituteExpenses],
                         ['Institute Income', 'bi-bar-chart-line-fill', 'reports.institute-income.index', ['reports.institute-income.*'], $canInstituteIncome],
                         ['Receipts', 'bi-receipt', 'receipts.index', ['receipts.*'], $canReceipts],
+                        ['Online Payments (LMS)', 'bi-globe2', 'lms.online-payments', ['lms.online-payments'], $hasLms && $isAdmin],
                         ['Offline Sync', 'bi-cloud-arrow-up', 'offline-sync.index', ['offline-sync.*'], $isBranchAdmin],
                     ],
                 ],
@@ -218,6 +220,7 @@
                         ['Users', 'bi-person-circle', 'admin.users.index', ['admin.users.*'], $canUsers],
                         ['Close Batch (Grade)', 'bi-archive-fill', 'close-grade.index', ['close-grade.*'], $isAdmin],
                         ['Bulk SMS', 'bi-chat-dots-fill', 'bulk-sms.index', ['bulk-sms.*'], $hasBulkSms && $isAdmin],
+                        ['Online classes (LMS)', 'bi-camera-video-fill', 'lms.open', [], $hasLms && $isAdmin, 0, '', true],
                         ['Staff App QR', 'bi-qr-code', 'app-setup.index', ['app-setup.*'], $isAdmin],
                         ['Activities', 'bi-clock-history', 'admin.activity-logs.index', ['admin.activity-logs.*'], $canActivityLogs],
                         ['Settings', 'bi-sliders2', 'admin.setting.index', ['admin.setting.*'], $isAdmin],
@@ -299,7 +302,7 @@
                         <div class="nav-item tw:mb-1" data-label="{{ strtolower($item[0]) }}">
                             <button type="button"
                                 class="{{ $navLink }} tw:gap-3 tw:px-[0.8rem] tw:py-[0.55rem] tw:text-[0.85rem] {{ $item['active'] ? 'active' : '' }}"
-                                data-route="{{ $item['route'] }}" data-href="{{ $item['url'] }}">
+                                data-route="{{ $item['route'] }}" data-href="{{ $item['url'] }}" @if (!empty($item[7])) data-external="1" @endif>
                                 <i class="bi {{ $item[1] }} tw:w-[22px] tw:shrink-0 tw:text-[1rem]"></i>
                                 <span>{{ $item[0] }}</span>
                                 @if (!empty($item[5]))
@@ -373,6 +376,12 @@
 
                 const url = this.getAttribute('data-href');
                 const routeName = this.getAttribute('data-route');
+
+                // Another site (the LMS): a new tab, Nexora stays open.
+                if (this.getAttribute('data-external') === '1') {
+                    window.open(url, '_blank', 'noopener');
+                    return;
+                }
 
                 navigateTo(url, routeName, this);
             });

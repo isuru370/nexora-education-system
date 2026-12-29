@@ -6,6 +6,7 @@ use App\Exports\Web\Report\TableReportExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Web\Report\InstituteIncomeReportRequest;
 use App\Services\Branch\BranchAccessService;
+use App\Services\Lms\LmsMoney;
 use App\Services\Web\Report\InstituteIncomeReportService;
 use App\Services\Web\Report\PaymentReportQuery;
 use App\Services\Web\Report\ReportFilter;
@@ -34,6 +35,7 @@ class InstituteIncomeReportController extends Controller
         }
 
         return view('reports.institute-income', [
+            'online' => $tab === 'summary' ? $this->online($filter) : null,
             'tab' => $tab,
             'tabs' => InstituteIncomeReportService::tabs(),
             'filter' => $filter,
@@ -104,6 +106,32 @@ class InstituteIncomeReportController extends Controller
      *
      * @throws DomainException
      */
+    /**
+     * Feature "lms", Admins, all branches: the online (LMS) totals for the
+     * months the range touches, to show Physical + Online side by side.
+     * The LMS keeps whole months, so a part month counts as the full month.
+     *
+     * @return array{months: list<string>, totals: ?array<string, float>, partial: bool}|null
+     */
+    protected function online(ReportFilter $filter): ?array
+    {
+        $lms = app(LmsMoney::class);
+        $role = strtoupper((string) auth()->user()?->userType?->code);
+
+        if (! $lms->available() || ! in_array($role, ['SUPER_ADMIN', 'ADMIN'], true) || $filter->branchId !== null) {
+            return null;
+        }
+
+        $months = LmsMoney::monthsBetween($filter->from, $filter->to);
+
+        return [
+            'months' => $months,
+            'totals' => $lms->total($months),
+            'partial' => ! $filter->from->isSameDay($filter->from->copy()->startOfMonth())
+                || (! $filter->to->isSameDay($filter->to->copy()->endOfMonth()) && ! $filter->to->isToday()),
+        ];
+    }
+
     protected function makeFilter(InstituteIncomeReportRequest $request): ReportFilter
     {
         $validated = $request->validated();
