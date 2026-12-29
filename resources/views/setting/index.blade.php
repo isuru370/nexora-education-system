@@ -225,8 +225,8 @@
                                     </td>
                                     <td>
                                         <span class="nx-badge {{ $log->action == 'export' ? 'nx-badge-green' : 'nx-badge-blue' }}">
-                                            <i class="bi bi-{{ $log->action == 'export' ? 'download' : 'upload' }}"></i>
-                                            {{ strtoupper($log->action) }}
+                                            <i class="bi bi-{{ $log->action == 'export' ? 'download' : ($log->action == 'files' ? 'images' : 'upload') }}"></i>
+                                            {{ $log->action == 'files' ? 'PHOTOS' : strtoupper($log->action) }}
                                         </span>
                                     </td>
                                     <td>
