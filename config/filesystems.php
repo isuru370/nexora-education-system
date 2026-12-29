@@ -57,6 +57,23 @@ return [
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
         ],
 
+        // Photos / uploaded files backup (php artisan backup:files): a private
+        // Cloudflare R2 bucket (S3 compatible). Each institute uses its own
+        // folder in the bucket (BACKUP_R2_FOLDER). Never made public.
+        'backup_r2' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_R2_ACCESS_KEY'),
+            'secret' => env('BACKUP_R2_SECRET_KEY'),
+            'region' => env('BACKUP_R2_REGION', 'auto'),
+            'bucket' => env('BACKUP_R2_BUCKET'),
+            'endpoint' => env('BACKUP_R2_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            // R2 has no per-file permissions (ACLs); the bucket itself is private.
+            'retain_visibility' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

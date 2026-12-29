@@ -128,6 +128,14 @@ return [
         'project_id' => env('FIREBASE_PROJECT_ID'),
     ],
 
+    // php artisan backup:files (photos and uploads to Cloudflare R2)
+    'backup_files' => [
+        // This institute's folder in the bucket, e.g. "savidya". Empty: the site's host name.
+        'folder' => env('BACKUP_R2_FOLDER'),
+        // Deleted or replaced files are kept this many days, then removed.
+        'keep_days' => (int) env('BACKUP_R2_KEEP_DAYS', 14),
+    ],
+
     'google_drive' => [
         'client_id' => env('GOOGLE_DRIVE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_DRIVE_CLIENT_SECRET'),
