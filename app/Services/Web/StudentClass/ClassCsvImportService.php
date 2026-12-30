@@ -448,7 +448,7 @@ class ClassCsvImportService
                 'subject_id' => $subjectId,
                 'grade_id' => $gradeId,
                 'is_active' => $d['class_active'] ?? true,
-                'is_ongoing' => false,
+                'is_ongoing' => (bool) ($d['class_active'] ?? true),
             ]);
             $this->paymentConfigs->createForClass($class, $paymentData + ['effective_from' => null, 'effective_to' => null]);
 
