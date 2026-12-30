@@ -11,7 +11,8 @@
     $selectedBranchId = old('branch_id', $studentClass->branch_id ?? '');
 
     $selectedIsActive = old('is_active', $studentClass->is_active ?? true);
-    $selectedIsOngoing = old('is_ongoing', $studentClass->is_ongoing ?? false);
+    // Read-only: an active class is saved as ongoing
+    $selectedIsOngoing = (bool) $selectedIsActive;
     $perDayEnabled = \App\Support\PerDayFee::enabled();
     $selectedPaymentType = old('payment_type', $studentClass->payment_type ?? 'monthly');
 
@@ -443,6 +444,7 @@
                         <label for="is_ongoing" class="ui-form-check-label tw:font-semibold!">Ongoing Class</label>
                     </div>
                 </div>
+                <small class="cell-sub">An active class is saved as ongoing.</small>
             </div>
         </div>
 
