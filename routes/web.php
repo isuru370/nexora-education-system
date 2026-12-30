@@ -2816,6 +2816,11 @@ Route::prefix('teacher-salaries')
 
         Route::get('/', 'index')->name('index');
 
+        // Salary day (whole institute): only Admin (and Super Admin)
+        Route::post('/salary-day', 'salaryDayUpdate')
+            ->middleware('role:ADMIN')
+            ->name('salary-day');
+
         Route::post('/{teacher}/pay', 'teacherSalaryPaid')
             ->where('teacher', '[0-9]+')
             ->name('pay');
