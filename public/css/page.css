@@ -3845,6 +3845,9 @@ textarea.ui-form-control.ui-is-invalid {
 .tw\:w-full\! {
   width: 100% !important;
 }
+.tw\:max-w-\[140px\]\! {
+  max-width: 140px !important;
+}
 .tw\:max-w-\[460px\] {
   max-width: 460px;
 }
