@@ -168,4 +168,29 @@ class CashClosingTest extends TestCase
         $this->actingAs($this->inst['admin'])->get("/cash-closing/sessions/{$session->id}")
             ->assertOk()->assertSee('changed after it was closed');
     }
+
+    public function test_teacher_advances_come_out_of_the_drawer_salaries_do_not(): void
+    {
+        $this->open(5000);
+        $i = $this->inst;
+        DB::table('teacher_payments')->insert([
+            ['branch_id' => $i['b1'], 'teacher_id' => $i['teacher'], 'user_id' => $i['cashier']->id, 'payment_type' => 'advance',
+                'amount' => 1500, 'payment_date' => now()->toDateString(), 'status' => 'paid', 'created_at' => now(), 'updated_at' => now()],
+            // a deduction is not cash
+            ['branch_id' => $i['b1'], 'teacher_id' => $i['teacher'], 'user_id' => $i['cashier']->id, 'payment_type' => 'deduction',
+                'amount' => 700, 'payment_date' => now()->toDateString(), 'status' => 'paid', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        // a salary paid in that time is not from the drawer
+        DB::table('teacher_salaries')->insert([
+            'branch_id' => $i['b1'], 'teacher_id' => $i['teacher'], 'user_id' => $i['cashier']->id,
+            'salary_year' => 2026, 'salary_month' => 12, 'gross_amount' => 9000, 'net_amount' => 9000,
+            'status' => 'paid', 'paid_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $summary = app(\App\Services\Web\CashClosing\CashClosingService::class)->summary(CashSession::firstOrFail());
+
+        $this->assertSame(1500.0, $summary['out']['teacher_advances']['amount']);
+        $this->assertArrayNotHasKey('teacher_salaries', $summary['out']);
+        $this->assertSame(3500.0, $summary['expected']);
+    }
 }

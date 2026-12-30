@@ -38,4 +38,4 @@
         </tbody>
     </table>
 </div>
-<p class="nx-card-subtitle tw:mt-2!">Only what you recorded in {{ $branchName }} while the drawer was open. Teacher advances are not from the drawer.</p>
+<p class="nx-card-subtitle tw:mt-2!">Only what you recorded in {{ $branchName }} while the drawer was open. Teacher salaries are not from the drawer.</p>

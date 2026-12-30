@@ -10,7 +10,7 @@ use App\Models\ExtraIncome;
 use App\Models\InstitutePayment;
 use App\Models\OrganizerPayment;
 use App\Models\Payment;
-use App\Models\TeacherSalary;
+use App\Models\TeacherPayment;
 use App\Models\User;
 use App\Services\Branch\BranchAccessService;
 use App\Services\Web\Report\PaymentReportQuery;
@@ -27,12 +27,13 @@ use Illuminate\Support\Facades\DB;
  *  branch admin receives the money. Admin can reopen a closed one.
  *
  * Cash in:  class fees, admission fees, course fees (cash), extra income
- * Cash out: institute expenses, teacher salaries, organizer payments
- * Teacher advances are not from the drawer (the owner gives them).
+ * Cash out: institute expenses, teacher advances, organizer payments
+ * Teacher salaries are not from the drawer (the owner pays them).
+ * Deductions are not cash, so they are not counted.
  * Card / bank / online payments are shown, but are not in the drawer.
  *
  * Records are matched by who recorded them (user_id) and when they were
- * recorded (created_at; salaries: paid_at), not by copying them.
+ * recorded (created_at), not by copying them.
  */
 class CashClosingService
 {
@@ -48,7 +49,7 @@ class CashClosingService
 
     public const OUT = [
         'institute_expenses' => 'Institute expenses',
-        'teacher_salaries' => 'Teacher salaries',
+        'teacher_advances' => 'Teacher advances',
         'organizer_payments' => 'Organizer payments',
     ];
 
@@ -126,7 +127,8 @@ class CashClosingService
 
         $out = [
             'institute_expenses' => $line($window(InstitutePayment::query()->where('status', 'paid')->where('branch_id', $branchId))),
-            'teacher_salaries' => $line($window(TeacherSalary::query()->where('status', 'paid')->where('branch_id', $branchId), 'paid_at'), 'net_amount'),
+            'teacher_advances' => $line($window(TeacherPayment::query()->where('status', 'paid')
+                ->whereIn('payment_type', PaymentReportQuery::TEACHER_CASH_TYPES)->where('branch_id', $branchId))),
             'organizer_payments' => $line($window(OrganizerPayment::query()->where('status', 'paid')
                 ->whereIn('payment_type', PaymentReportQuery::ORGANIZER_CASH_TYPES)->where('branch_id', $branchId))),
         ];
