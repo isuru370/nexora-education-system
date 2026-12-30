@@ -128,6 +128,23 @@ class StudentClass extends Model
     }
 
     /**
+     * A class's payment configuration is on exactly when the class is on,
+     * however the class is changed (list toggle, edit form, CSV import).
+     * An active class with an inactive configuration cannot take payments
+     * ("No active payment configuration found for this class").
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (StudentClass $class) {
+            if ($class->wasChanged('is_active')) {
+                ClassPaymentConfig::query()
+                    ->where('student_class_id', $class->id)
+                    ->update(['is_active' => (bool) $class->is_active]);
+            }
+        });
+    }
+
+    /**
      * Payment configuration.
      */
     public function paymentConfig()
