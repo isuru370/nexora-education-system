@@ -201,7 +201,9 @@ class StudentClassService
                 'subject_id' => $subjectId,
                 'grade_id' => $gradeId,
                 'is_active' => $data['is_active'] ?? false,
-                'is_ongoing' => $data['is_ongoing'] ?? false,
+                // An active class is saved as ongoing (its categories and
+                // payments need it); an inactive one cannot be ongoing.
+                'is_ongoing' => (bool) ($data['is_active'] ?? false),
                 'payment_type' => \App\Support\PerDayFee::enabled() && ($data['payment_type'] ?? null) === 'per_day'
                     ? 'per_day'
                     : 'monthly',
@@ -296,7 +298,9 @@ class StudentClassService
                 'subject_id' => $subjectId,
                 'grade_id' => $gradeId,
                 'is_active' => $data['is_active'] ?? false,
-                'is_ongoing' => $data['is_ongoing'] ?? false,
+                // Saved as ongoing whenever it is active (the form's switch is
+                // read-only, so before this every edit turned ongoing off)
+                'is_ongoing' => (bool) ($data['is_active'] ?? false),
                 // per class day: only while the Payment Rule is on (else kept)
                 'payment_type' => \App\Support\PerDayFee::enabled() && isset($data['payment_type'])
                     ? ($data['payment_type'] === 'per_day' ? 'per_day' : 'monthly')
