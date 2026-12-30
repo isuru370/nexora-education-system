@@ -164,6 +164,9 @@
                                     <div class="cell-sub">T: {{ $class->paymentConfig->teacher_percentage }}%</div>
                                     <div class="cell-sub">O: {{ $class->paymentConfig->organizer_percentage }}%</div>
                                     <div class="cell-sub">I: {{ $class->paymentConfig->institution_percentage }}%</div>
+                                    @if ($class->is_active && ! $class->paymentConfig->is_active)
+                                        <span class="nx-badge nx-badge-red" title="Payments for this class will fail. Edit and save the class to turn it on.">Payments off</span>
+                                    @endif
                                 @else
                                     <span class="nx-badge nx-badge-gray">Not Set</span>
                                 @endif
