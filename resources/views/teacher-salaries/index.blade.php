@@ -110,6 +110,65 @@
     </div>
 
     {{-- ===================================================== --}}
+    {{-- SALARY DAY (App\Support\SalaryDay) --}}
+    {{-- ===================================================== --}}
+    @if ($salaryCutoff)
+        <div class="ui-alert ui-alert-info custom-alert tw:mb-6!">
+            <i class="bi bi-calendar-check tw:mr-2!"></i>
+            Fees for <strong>{{ $monthName }} {{ $year }}</strong> paid until
+            <strong>{{ $salaryCutoff->format('d M Y') }}</strong> (salary day) are in this salary.
+            Paid later, they go to the next salary.
+        </div>
+    @endif
+
+    @if (auth()->user()->isAdmin())
+        <div class="nx-card tw:mb-6!">
+            <div class="nx-card-header">
+                <div>
+                    <h5 class="nx-card-title"><i class="bi bi-calendar-event tw:text-(color:--nx-blue)!"></i> Salary Day</h5>
+                    <p class="nx-card-subtitle">
+                        @if ($salaryDay['enabled'])
+                            On: a month's fees paid until day {{ $salaryDay['day'] }} of the next month count to that month's salary
+                            (from {{ \Carbon\Carbon::parse($salaryDay['from'] . '-01')->format('F Y') }}).
+                        @else
+                            Off: each salary has the fees received in its month.
+                        @endif
+                    </p>
+                </div>
+            </div>
+
+            <div class="tw:p-4!">
+                <form method="POST" action="{{ route('teacher-salaries.salary-day') }}" class="tw:flex tw:flex-wrap tw:-mt-4 tw:-mx-2 tw:items-end!"
+                    onsubmit="return confirm('Save the salary day? Unpaid salaries from the chosen month are calculated again.');">
+                    @csrf
+                    <div class="tw:shrink-0 tw:max-w-full tw:px-2 tw:mt-4 tw:w-full tw:md:flex-[0_0_auto] tw:md:w-[50%] tw:lg:flex-[0_0_auto] tw:lg:w-[25%]">
+                        <label class="nx-label">Salary day (0 = off)</label>
+                        <input type="number" name="salary_day" min="0" max="{{ \App\Support\SalaryDay::MAX_DAY }}" class="nx-input"
+                            value="{{ old('salary_day', $salaryDay['day']) }}" required>
+                    </div>
+
+                    <div class="tw:shrink-0 tw:max-w-full tw:px-2 tw:mt-4 tw:w-full tw:md:flex-[0_0_auto] tw:md:w-[50%] tw:lg:flex-[0_0_auto] tw:lg:w-[25%]">
+                        <label class="nx-label">From salary month</label>
+                        <input type="month" name="salary_day_from" class="nx-input" min="{{ $salaryDayEarliest }}"
+                            value="{{ old('salary_day_from', max($salaryDay['from'] ?? '', $salaryDayEarliest)) }}">
+                    </div>
+
+                    <div class="tw:shrink-0 tw:max-w-full tw:px-2 tw:mt-4 tw:w-full tw:md:flex-[0_0_auto] tw:md:w-[50%] tw:lg:flex-[0_0_auto] tw:lg:w-[16.66666667%]">
+                        <button type="submit" class="nx-btn nx-btn-primary tw:w-full!">
+                            <i class="bi bi-check-circle-fill"></i> Save
+                        </button>
+                    </div>
+                </form>
+                <p class="nx-card-subtitle tw:mt-4!">
+                    Example (day 10): a December fee paid on 08 Jan goes to the December salary; paid on 12 Jan, to the January salary.
+                    Advances given up to day 10 go to the previous month while its salary is not paid.
+                    Paid salaries do not change: it starts from a month with no paid salary.
+                </p>
+            </div>
+        </div>
+    @endif
+
+    {{-- ===================================================== --}}
     {{-- SUMMARY --}}
     {{-- ===================================================== --}}
     <div class="stats-grid tw:mb-6!">

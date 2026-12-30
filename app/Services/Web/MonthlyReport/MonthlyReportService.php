@@ -364,7 +364,8 @@ class MonthlyReportService
             ->with(['createdBy:id,name', 'branch:id,name'])
             ->where('teacher_id', $teacherId)
             ->whereIn('branch_id', $this->branchAccessService->getBranchIds())
-            ->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])
+            // the advances / deductions of this month's salary (SalaryDay)
+            ->whereBetween('salary_month', [$start->toDateString(), $end->toDateString()])
             ->orderBy('payment_date')
             ->orderBy('id')
             ->get();
