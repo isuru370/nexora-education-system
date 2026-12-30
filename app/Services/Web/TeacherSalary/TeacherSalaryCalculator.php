@@ -41,7 +41,9 @@ class TeacherSalaryCalculator
     }
 
     /**
-     * Teacher earnings (teacher_amount) per teacher for one branch and month.
+     * Teacher earnings (teacher_amount) per teacher for one branch and month:
+     * the class fees whose salary month is this month (App\Support\SalaryDay -
+     * without a salary day, the fees received in the month).
      *
      * @param  array<int>|null  $teacherIds
      * @return Collection<int, float>  [teacher_id => amount]
@@ -52,7 +54,7 @@ class TeacherSalaryCalculator
 
         return PaymentSplitSnapshot::query()
             ->where('branch_id', $branchId)
-            ->whereBetween('payment_date', [$start, $end])
+            ->whereBetween('salary_month', [$start->toDateString(), $end->toDateString()])
             ->when($teacherIds !== null, fn ($query) => $query->whereIn('teacher_id', $teacherIds))
             ->groupBy('teacher_id')
             ->selectRaw('teacher_id, SUM(teacher_amount) as total')
@@ -74,7 +76,7 @@ class TeacherSalaryCalculator
 
         $rows = TeacherPayment::query()
             ->where('branch_id', $branchId)
-            ->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])
+            ->whereBetween('salary_month', [$start->toDateString(), $end->toDateString()])
             ->where('status', '!=', 'cancelled')
             ->when($teacherIds !== null, fn ($query) => $query->whereIn('teacher_id', $teacherIds))
             ->groupBy('teacher_id', 'payment_type')
@@ -114,8 +116,8 @@ class TeacherSalaryCalculator
     }
 
     /**
-     * Class fees paid AFTER an earlier month's salary was paid (still dated in
-     * that month) are not in any salary yet: they go into the next salary.
+     * Class fees paid AFTER an earlier month's salary was paid (their salary
+     * month is that month) are not in any salary yet: they go into the next salary.
      * Only fees not already carried. Per teacher, for one branch, for a salary
      * of $year/$month (looks at the months before it).
      *
@@ -151,16 +153,17 @@ class TeacherSalaryCalculator
         PaymentSplitSnapshot::query()
             ->where('branch_id', $branchId)
             ->whereNull('carried_to_salary_id')
-            ->where('payment_date', '>=', $from)
-            ->where('payment_date', '<', $start)
+            ->where('salary_month', '>=', $from->toDateString())
+            ->where('salary_month', '<', $start->toDateString())
             ->whereIn('teacher_id', $teacherIds ?? $paidAt->keys()->map(fn ($k) => (int) explode('|', $k)[0])->unique()->values()->all())
             ->orderBy('id')
-            ->get(['id', 'teacher_id', 'payment_date', 'teacher_amount'])
+            ->get(['id', 'teacher_id', 'payment_date', 'salary_month', 'teacher_amount'])
             ->each(function (PaymentSplitSnapshot $snapshot) use ($paidAt, $result) {
                 $date = Carbon::parse($snapshot->payment_date);
-                $salaryPaidAt = $paidAt->get($snapshot->teacher_id . '|' . $date->format('Y-m'));
+                $label = Carbon::parse($snapshot->salary_month)->format('Y-m');
+                $salaryPaidAt = $paidAt->get($snapshot->teacher_id . '|' . $label);
 
-                // paid after that month's salary was paid
+                // paid after the salary of its month was paid
                 if (!$salaryPaidAt || !$date->greaterThan($salaryPaidAt)) {
                     return;
                 }
@@ -168,7 +171,6 @@ class TeacherSalaryCalculator
                 $row = $result->get($snapshot->teacher_id, ['amount' => 0.0, 'snapshot_ids' => [], 'months' => []]);
                 $row['amount'] = round($row['amount'] + (float) $snapshot->teacher_amount, 2);
                 $row['snapshot_ids'][] = (int) $snapshot->id;
-                $label = $date->format('Y-m');
                 $row['months'][$label] = round(($row['months'][$label] ?? 0) + (float) $snapshot->teacher_amount, 2);
                 $result->put($snapshot->teacher_id, $row);
             });
@@ -285,6 +287,27 @@ class TeacherSalaryCalculator
         }
 
         return null;
+    }
+
+    /**
+     * A note before paying (not a block): with a salary day, fees for this
+     * month can still come in until the salary day. Those go to the next salary.
+     */
+    public function payWarning(int $year, int $month, ?TeacherSalary $record): ?string
+    {
+        if ($record && $record->status === 'paid') {
+            return null;
+        }
+
+        $cutoff = \App\Support\SalaryDay::cutoff($year, $month);
+
+        if (!$cutoff || now()->greaterThan($cutoff)) {
+            return null;
+        }
+
+        return 'Fees for ' . Carbon::create($year, $month, 1)->format('F')
+            . ' paid until ' . $cutoff->format('d M Y') . ' (salary day) still count to this salary. '
+            . 'If you pay now, the ones paid later go to the next salary.';
     }
 
     /**

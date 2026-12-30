@@ -147,8 +147,10 @@ class TeacherSalaryPaymentService
         return DB::transaction(function () use ($teacherId, $branchId, $data, $amount, $date) {
             $this->lockTeacher($teacherId);
 
-            $year = $date->year;
-            $month = $date->month;
+            // the salary it goes into (salary day: the previous month while that one is not paid)
+            $salaryMonth = \App\Support\SalaryDay::salaryMonthForTeacherPayment($date, $teacherId, $branchId);
+            $year = $salaryMonth->year;
+            $month = $salaryMonth->month;
 
             $record = $this->calculator->salaryRecord($teacherId, $branchId, $year, $month, true);
 
@@ -162,7 +164,7 @@ class TeacherSalaryPaymentService
 
             if ($amount > $totals['available_limit']) {
                 throw new DomainException(
-                    'Amount exceeds the available limit for ' . $date->format('F Y')
+                    'Amount exceeds the available limit for ' . $salaryMonth->format('F Y')
                     . '. Available: LKR ' . number_format($totals['available_limit'], 2)
                 );
             }
@@ -174,6 +176,7 @@ class TeacherSalaryPaymentService
                 'payment_type' => $data['payment_type'],
                 'amount' => $amount,
                 'payment_date' => $date->toDateString(),
+                'salary_month' => $salaryMonth->toDateString(),
                 'reason' => $data['reason'] ?? null,
                 'note' => $data['note'] ?? null,
                 'status' => 'paid',
@@ -199,7 +202,8 @@ class TeacherSalaryPaymentService
 
             $this->lockTeacher((int) $payment->teacher_id);
 
-            $date = Carbon::parse($payment->payment_date);
+            // the salary it is in (salary_month; older rows: the month of the date)
+            $date = Carbon::parse($payment->salary_month ?? $payment->payment_date);
 
             $record = $this->calculator->salaryRecord(
                 (int) $payment->teacher_id,

@@ -47,6 +47,9 @@ class PaymentSplitSnapshot extends Model
 
         // Payment date
         'payment_date',
+
+        // Salary the teacher share goes into (first day of the month, App\Support\SalaryDay)
+        'salary_month',
     ];
 
     protected $casts = [
@@ -65,7 +68,25 @@ class PaymentSplitSnapshot extends Model
         'institution_amount' => 'decimal:2',
 
         'payment_date' => 'datetime',
+        'salary_month' => 'date',
     ];
+
+    protected static function booted(): void
+    {
+        // Salary month: by the salary day rule, from the paid date and the fee month
+        static::saving(function (PaymentSplitSnapshot $snapshot) {
+            if ($snapshot->payment_date && ($snapshot->salary_month === null || ($snapshot->isDirty('payment_date') && !$snapshot->isDirty('salary_month')))) {
+                $feeMonth = $snapshot->payment_id
+                    ? Payment::withTrashed()->whereKey($snapshot->payment_id)->value('payment_month')
+                    : null;
+
+                $snapshot->salary_month = \App\Support\SalaryDay::salaryMonthForFee(
+                    $snapshot->payment_date,
+                    $feeMonth ? \Carbon\Carbon::parse($feeMonth) : null
+                )->toDateString();
+            }
+        });
+    }
 
     /*
     |--------------------------------------------------------------------------

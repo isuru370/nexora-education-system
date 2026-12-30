@@ -249,7 +249,7 @@ class TeacherSalaryService
         $snapshotTotals = PaymentSplitSnapshot::query()
             ->where('branch_id', $branchId)
             ->where('teacher_id', $teacherId)
-            ->whereBetween('payment_date', [$start, $end])
+            ->whereBetween('salary_month', [$start->toDateString(), $end->toDateString()])
             ->selectRaw('
                 COALESCE(SUM(payment_amount), 0) as class_income,
                 COALESCE(SUM(institution_amount), 0) as institute_amount,
@@ -274,6 +274,11 @@ class TeacherSalaryService
 
         $payBlockReason = $this->calculator->payBlockReason($year, $month, $record, $totals);
         $paymentBlockReason = $this->calculator->paymentBlockReason($year, $month, $record);
+        $cutoff = \App\Support\SalaryDay::cutoff($year, $month);
+
+        // last day an advance can be dated for this salary: the salary day of
+        // the next month while this salary is not paid (SalaryDay)
+        $lastAdvanceDay = ($cutoff && !$isPaid) ? $cutoff->copy()->startOfDay() : $end->copy();
 
         return [
             'teacher' => $teacher,
@@ -283,7 +288,10 @@ class TeacherSalaryService
             'month' => $month,
             'period' => $start->format('Y-m'),
             'month_start' => $start->toDateString(),
-            'month_end' => min($end, now()->endOfDay())->toDateString(),
+            'month_end' => min($lastAdvanceDay, now()->endOfDay())->toDateString(),
+            // salary day: fees for this month paid until this date are in it
+            'salary_cutoff' => $cutoff,
+            'pay_warning' => $payBlockReason === null ? $this->calculator->payWarning($year, $month, $record) : null,
 
             'total_class_income' => round((float) $snapshotTotals->class_income, 2),
             // paid: what was paid for this month's fees
@@ -384,8 +392,8 @@ class TeacherSalaryService
     {
         return PaymentSplitSnapshot::query()
             ->where('carried_to_salary_id', $salaryId)
-            ->get(['payment_date', 'teacher_amount'])
-            ->groupBy(fn ($snapshot) => Carbon::parse($snapshot->payment_date)->format('Y-m'))
+            ->get(['payment_date', 'salary_month', 'teacher_amount'])
+            ->groupBy(fn ($snapshot) => Carbon::parse($snapshot->salary_month ?? $snapshot->payment_date)->format('Y-m'))
             ->map(fn ($rows) => round((float) $rows->sum('teacher_amount'), 2))
             ->sortKeys()
             ->all();
@@ -410,7 +418,7 @@ class TeacherSalaryService
             ])
             ->where('branch_id', $branchId)
             ->where('teacher_id', $teacherId)
-            ->whereBetween('payment_date', [$start, $end])
+            ->whereBetween('salary_month', [$start->toDateString(), $end->toDateString()])
             // A paid slip lists the payments that were in that salary, so the
             // class rows add up to the paid amount (later payments are not in it)
             ->when($isPaid && $record->paid_at, fn ($query) => $query->where('payment_date', '<=', $record->paid_at))
@@ -526,9 +534,10 @@ class TeacherSalaryService
 
     /**
      * The class fee payments one salary (teacher + branch + month) is made of,
-     * by the day the money was received (payment_split_snapshots.payment_date):
+     * by their salary month (payment_split_snapshots.salary_month - without a
+     * salary day, the month the money was received):
      *
-     *  - fees received in the month (when the salary is paid: up to the time
+     *  - fees of the month (when the salary is paid: up to the time
      *    it was paid; later ones go into the next salary)
      *  - earlier months' fees received after their salary was paid (carried)
      *
@@ -554,7 +563,7 @@ class TeacherSalaryService
             ->with($with)
             ->where('branch_id', $branchId)
             ->where('teacher_id', $teacherId)
-            ->whereBetween('payment_date', [$start, $end])
+            ->whereBetween('salary_month', [$start->toDateString(), $end->toDateString()])
             ->orderBy('payment_date')
             ->orderBy('id')
             ->get();
@@ -751,7 +760,7 @@ class TeacherSalaryService
         return TeacherPayment::query()
             ->where('branch_id', $branchId)
             ->where('teacher_id', $teacherId)
-            ->whereBetween('payment_date', [$start->toDateString(), $end->toDateString()])
+            ->whereBetween('salary_month', [$start->toDateString(), $end->toDateString()])
             ->where('status', '!=', 'cancelled');
     }
 }

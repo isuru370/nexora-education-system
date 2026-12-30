@@ -86,6 +86,7 @@ use App\Http\Controllers\Web\StudentClass\StudentClassManagementController;
 use App\Http\Controllers\Web\StudentClassEnrollment\StudentClassEnrollmentController;
 use App\Http\Controllers\Web\Teacher\TeacherController;
 use App\Http\Controllers\Web\TeacherSalary\TeacherSalaryController;
+use App\Http\Controllers\Web\CashClosing\CashClosingController;
 use App\Http\Controllers\Web\TemporaryCard\TemporaryIDCardController;
 use App\Http\Controllers\Web\ClassPromotion\ClassPromotionController;
 use App\Http\Controllers\Web\GradeClosure\CloseGradeController;
@@ -2802,6 +2803,29 @@ Route::prefix('new-attendance')
 
 /*
 |--------------------------------------------------------------------------
+| Cash closing (feature "cash_closing"): each cashier's drawer
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('cash-closing')
+    ->name('cash-closing.')
+    ->controller(CashClosingController::class)
+    ->middleware(['auth', 'user.active', 'feature:cash_closing', 'role:ADMIN,BRANCH_ADMIN,USER'])
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/open', 'open')->name('open');
+        Route::post('/{session}/close', 'close')->where('session', '[0-9]+')->name('close');
+        Route::get('/sessions/{session}', 'show')->where('session', '[0-9]+')->name('show');
+
+        Route::get('/sessions', 'sessions')->middleware('role:ADMIN,BRANCH_ADMIN')->name('sessions');
+        Route::post('/sessions/{session}/receive', 'receive')->where('session', '[0-9]+')
+            ->middleware('role:ADMIN,BRANCH_ADMIN')->name('receive');
+        Route::post('/sessions/{session}/reopen', 'reopen')->where('session', '[0-9]+')
+            ->middleware('role:ADMIN')->name('reopen');
+    });
+
+/*
+|--------------------------------------------------------------------------
 | Teacher Salaries
 |--------------------------------------------------------------------------
 | Branch is passed as ?branch_id= on GET pages and as a hidden field on forms.
@@ -2815,6 +2839,11 @@ Route::prefix('teacher-salaries')
     ->group(function () {
 
         Route::get('/', 'index')->name('index');
+
+        // Salary day (whole institute): only Admin (and Super Admin)
+        Route::post('/salary-day', 'salaryDayUpdate')
+            ->middleware('role:ADMIN')
+            ->name('salary-day');
 
         Route::post('/{teacher}/pay', 'teacherSalaryPaid')
             ->where('teacher', '[0-9]+')
