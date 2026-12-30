@@ -50,8 +50,11 @@ class ClassPaymentConfigService
         $paymentConfig->effective_from = $data['effective_from'] ?? null;
         $paymentConfig->effective_to = $data['effective_to'] ?? null;
 
+        // On when the class is on: saving the class also mends a config that
+        // was left off (e.g. a class turned on again from the edit form).
+        $paymentConfig->is_active = (bool) $studentClass->is_active;
+
         if (!$paymentConfig->exists) {
-            $paymentConfig->is_active = true;
             $paymentConfig->created_by = Auth::id();
         }
 
