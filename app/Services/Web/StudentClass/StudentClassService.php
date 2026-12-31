@@ -612,6 +612,11 @@ class StudentClassService
                 'subject',
                 'grade',
                 'paymentConfig.organizer',
+                // fees: each category with its fee options (Normal, Half, Free card...)
+                'categoryFees' => fn ($query) => $query->with([
+                    'category:id,category_name',
+                    'feeOptions' => fn ($options) => $options->orderByDesc('is_default')->orderBy('fee'),
+                ])->orderBy('class_category_id'),
             ])
             ->latest('student_classes.id')
             ->get();

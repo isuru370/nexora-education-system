@@ -246,15 +246,16 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th style="width: 4%;">#</th>
-                <th style="width: 16%;">Class Information</th>
-                <th style="width: 12%;">Branch</th>
-                <th style="width: 12%;">Teacher</th>
-                <th style="width: 12%;">Grade / Subject</th>
-                <th style="width: 14%;">Payment Split (%)</th>
-                <th style="width: 10%;">Organizer</th>
-                <th style="width: 12%;">Effective Dates</th>
-                <th style="width: 8%;">Status</th>
+                <th style="width: 3%;">#</th>
+                <th style="width: 14%;">Class Information</th>
+                <th style="width: 8%;">Branch</th>
+                <th style="width: 11%;">Teacher</th>
+                <th style="width: 9%;">Grade / Subject</th>
+                <th style="width: 11%;">Payment Split (%)</th>
+                <th style="width: 20%;">Fees (category / options)</th>
+                <th style="width: 8%;">Organizer</th>
+                <th style="width: 9%;">Effective Dates</th>
+                <th style="width: 7%;">Status</th>
             </tr>
         </thead>
         <tbody>
@@ -319,6 +320,28 @@
                             Institution:
                             <strong>{{ $class->paymentConfig->institution_percentage ?? '0' }}%</strong>
                         </div>
+                    </td>
+
+                    {{-- Fees: each category with its fee options --}}
+                    <td>
+                        @forelse ($class->categoryFees as $categoryFee)
+                            <div style="margin-bottom: 4px;{{ $categoryFee->is_active ? '' : ' color: #9ca3af;' }}">
+                                <strong>{{ $categoryFee->category->category_name ?? 'Category' }}</strong>
+                                @unless ($categoryFee->is_active)
+                                    <span class="small">(off)</span>
+                                @endunless
+                                @forelse ($categoryFee->feeOptions as $option)
+                                    <div class="small"{!! $option->is_active ? '' : ' style="color: #9ca3af; text-decoration: line-through;"' !!}>
+                                        {{ $option->label }}: Rs. {{ number_format((float) $option->fee, 2) }}
+                                        @if ($option->is_default) <strong>(default)</strong> @endif
+                                    </div>
+                                @empty
+                                    <div class="small">No fee options</div>
+                                @endforelse
+                            </div>
+                        @empty
+                            <span class="small">No fees</span>
+                        @endforelse
                     </td>
 
                     {{-- Organizer --}}
