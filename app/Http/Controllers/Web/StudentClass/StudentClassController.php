@@ -56,6 +56,24 @@ class StudentClassController extends Controller
     }
 
     /**
+     * "Add many classes": one teacher / subject for several grades.
+     */
+    public function createMany(): View
+    {
+        return view('student_classes.create-many', $this->studentClassService->getFormData());
+    }
+
+    public function storeMany(
+        \App\Http\Requests\Web\StudentClass\StoreManyStudentClassesRequest $request
+    ): RedirectResponse {
+        $classes = $this->studentClassService->storeMany($request->validated());
+
+        return redirect()
+            ->route('student-classes.index')
+            ->with('success', $classes->count() . ' classes created: ' . $classes->pluck('class_name')->implode(', ') . '.');
+    }
+
+    /**
      * Display a class and its details.
      */
     public function show(StudentClass $studentClass): View
