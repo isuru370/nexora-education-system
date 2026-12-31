@@ -627,6 +627,12 @@
   .tw\:w-full\! {
     width: 100% !important;
   }
+  .tw\:max-w-\[90px\]\! {
+    max-width: 90px !important;
+  }
+  .tw\:max-w-\[110px\]\! {
+    max-width: 110px !important;
+  }
   .tw\:max-w-\[140px\]\! {
     max-width: 140px !important;
   }
@@ -641,6 +647,9 @@
   }
   .tw\:min-w-\[18px\] {
     min-width: 18px;
+  }
+  .tw\:min-w-\[180px\]\! {
+    min-width: 180px !important;
   }
   .tw\:\[flex\:1_1_auto\]\! {
     flex: 1 1 auto !important;
