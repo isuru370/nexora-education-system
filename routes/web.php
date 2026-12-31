@@ -1931,6 +1931,15 @@ Route::prefix('student-classes')
             ->name('store')
             ->middleware('role:ADMIN,BRANCH_ADMIN');
 
+        // Add many classes (one teacher / subject, several grades)
+        Route::get('/create-many', 'createMany')
+            ->name('create-many')
+            ->middleware('role:ADMIN,BRANCH_ADMIN');
+
+        Route::post('/many', 'storeMany')
+            ->name('store-many')
+            ->middleware('role:ADMIN,BRANCH_ADMIN');
+
         // Export classes
         Route::get('/export/excel', 'exportExcel')
             ->name('exportExcel')
