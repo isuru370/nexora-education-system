@@ -39,7 +39,7 @@ class StudentClassEnrollmentService
 
             $studentClassId = (int) $data['student_class_id'];
             $categoryFeeId = (int) $data['class_category_fee_id'];
-            $feeOptionId = (int) $data['class_category_fee_option_id'];
+            $feeOptionId = (int) ($data['class_category_fee_option_id'] ?? 0);
 
             /*
             |--------------------------------------------------------------------------
@@ -90,11 +90,15 @@ class StudentClassEnrollmentService
             |--------------------------------------------------------------------------
             */
 
-            $feeOption = ClassCategoryFeeOption::query()
-                ->where('id', $feeOptionId)
-                ->where('class_category_fee_id', $categoryFee->id)
-                ->where('is_active', true)
-                ->first();
+            // A new fee (half card, special fee...) typed while enrolling:
+            // made as a fee option of this category, or the same one reused.
+            $feeOption = !empty($data['new_fee_option'])
+                ? $this->findOrCreateFeeOption($categoryFee, $data['new_fee_option'])
+                : ClassCategoryFeeOption::query()
+                    ->where('id', $feeOptionId)
+                    ->where('class_category_fee_id', $categoryFee->id)
+                    ->where('is_active', true)
+                    ->first();
 
             if (!$feeOption) {
                 throw ValidationException::withMessages([
@@ -283,11 +287,13 @@ class StudentClassEnrollmentService
                 ? (int) $data['class_category_fee_option_id']
                 : (int) $enrollment->class_category_fee_option_id;
 
-            $feeOption = ClassCategoryFeeOption::query()
-                ->where('id', $feeOptionId)
-                ->where('class_category_fee_id', $categoryFee->id)
-                ->where('is_active', true)
-                ->first();
+            $feeOption = !empty($data['new_fee_option'])
+                ? $this->findOrCreateFeeOption($categoryFee, $data['new_fee_option'])
+                : ClassCategoryFeeOption::query()
+                    ->where('id', $feeOptionId)
+                    ->where('class_category_fee_id', $categoryFee->id)
+                    ->where('is_active', true)
+                    ->first();
 
             if (!$feeOption) {
                 throw ValidationException::withMessages([
@@ -912,5 +918,55 @@ class StudentClassEnrollmentService
                 'total' => $paginator->total(),
             ],
         ];
+    }
+
+    /**
+     * Fee option for a fee typed while enrolling (e.g. "Half card" 750).
+     * The same label and fee already on this category is reused (switched
+     * on if it was off); else a new option is made. Logged.
+     *
+     * @param  array{label?: ?string, fee: float|int|string, reason?: ?string}  $input
+     */
+    public function findOrCreateFeeOption(ClassCategoryFee $categoryFee, array $input): ClassCategoryFeeOption
+    {
+        $fee = round((float) $input['fee'], 2);
+        $label = trim((string) ($input['label'] ?? ''));
+        $label = $label !== '' ? mb_substr($label, 0, 100) : 'Special ' . number_format($fee, 2);
+        $reason = trim((string) ($input['reason'] ?? '')) ?: null;
+
+        $option = ClassCategoryFeeOption::query()
+            ->where('class_category_fee_id', $categoryFee->id)
+            ->whereRaw('LOWER(label) = ?', [mb_strtolower($label)])
+            ->where('fee', $fee)
+            ->first();
+
+        if ($option) {
+            if (!$option->is_active) {
+                $option->forceFill(['is_active' => true])->save();
+            }
+
+            return $option;
+        }
+
+        $option = ClassCategoryFeeOption::create([
+            'class_category_fee_id' => $categoryFee->id,
+            'label' => $label,
+            'fee' => $fee,
+            'is_default' => false,
+            'is_active' => true,
+            'note' => $reason ? mb_substr('Added while enrolling: ' . $reason, 0, 255) : 'Added while enrolling a student',
+        ]);
+
+        \App\Models\ActivityLog::create([
+            'branch_id' => optional($categoryFee->studentClass)->branch_id,
+            'table_name' => 'class_category_fee_options',
+            'record_id' => $option->id,
+            'action' => 'created_while_enrolling',
+            'old_values' => null,
+            'new_values' => ['student_class_id' => $categoryFee->student_class_id, 'label' => $label, 'fee' => $fee, 'reason' => $reason],
+            'user_id' => auth()->id(),
+        ]);
+
+        return $option;
     }
 }
