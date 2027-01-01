@@ -2336,6 +2336,22 @@ Route::prefix('student-class-enrollments')
 
         /*
         |------------------------------------------------------------------
+        | Quick enroll: one student, many classes — Admin only
+        |------------------------------------------------------------------
+        */
+        Route::controller(\App\Http\Controllers\Web\StudentClassEnrollment\QuickEnrollController::class)
+            ->prefix('quick')
+            ->name('quick.')
+            ->middleware('role:SUPER_ADMIN,ADMIN,BRANCH_ADMIN')
+            ->group(function () {
+                Route::get('/', 'page')->name('page');
+                Route::get('/student/{student}', 'student')->whereNumber('student')->name('student');
+                Route::get('/classes', 'classes')->name('classes');
+                Route::post('/', 'store')->name('store');
+            });
+
+        /*
+        |------------------------------------------------------------------
         | Category-wise Students List — all users
         |------------------------------------------------------------------
         */
@@ -2597,6 +2613,19 @@ Route::prefix('nexora-monitor')
         Route::post('/login', 'login')->middleware('throttle:5,1')->name('login');
         Route::post('/logout', 'logout')->name('logout');
         Route::post('/send', 'send')->middleware('throttle:5,1')->name('send');
+    });
+
+// Nexora Monitor > Banners: festival / new feature banners for the dashboards
+// of every institute (same monitor password)
+Route::prefix('nexora-monitor/banners')
+    ->name('nexora-monitor.banners.')
+    ->controller(\App\Http\Controllers\Web\System\NexoraBannersController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('/{banner}', 'update')->whereNumber('banner')->name('update');
+        Route::post('/{banner}/toggle', 'toggle')->whereNumber('banner')->name('toggle');
+        Route::delete('/{banner}', 'destroy')->whereNumber('banner')->name('destroy');
     });
 
 /*
