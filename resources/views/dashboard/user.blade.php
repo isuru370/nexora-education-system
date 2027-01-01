@@ -6,6 +6,8 @@
 
 <div class="ui-container-fluid tw:py-6!">
 
+    @include('partials.dashboard-banners')
+
     @include('dashboard.partials.auto-disabled-students')
 
     {{-- Page Header --}}

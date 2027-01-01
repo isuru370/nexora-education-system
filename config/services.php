@@ -117,6 +117,10 @@ return [
         'monitor_password' => env('NEXORA_MONITOR_PASSWORD', ''),
         'monitor_sites' => env('NEXORA_MONITOR_SITES', ''),
 
+        // Dashboard banners (festivals, new features) are made on the
+        // monitor site; institutes read them from here with monitor_key.
+        'banners_url' => env('NEXORA_BANNERS_URL', 'https://edu.nexorait.lk'),
+
         // NexoraLMS (feature "lms"): the secret the LMS sends to read
         // /api/lms/teachers (empty = 404), and this institute's LMS site
         // for the admin menu link, e.g. https://savidya.nexoralms.com

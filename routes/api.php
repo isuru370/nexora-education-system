@@ -57,6 +57,11 @@ Route::get('/system-health', [\App\Http\Controllers\Api\System\SystemHealthApiCo
     ->middleware('throttle:30,1')
     ->name('api.system-health');
 
+// Monitor site only: dashboard banners for an institute (header X-Monitor-Key; else 404)
+Route::get('/dashboard-banners', [\App\Http\Controllers\Api\System\DashboardBannersApiController::class, 'index'])
+    ->middleware('throttle:60,1')
+    ->name('api.dashboard-banners');
+
 // NexoraLMS reads the teachers (feature "lms", header X-Lms-Key; else 404)
 Route::get('/lms/teachers', \App\Http\Controllers\Api\Lms\LmsTeachersController::class)
     ->middleware(['feature:lms', 'throttle:30,1'])
