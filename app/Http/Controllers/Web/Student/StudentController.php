@@ -226,10 +226,13 @@ class StudentController extends Controller
         return $this->studentService
             ->search($search)
             ->map(function ($student) {
+                // some students have only an initial name
+                $name = trim((string) $student->full_name) ?: trim((string) $student->initial_name);
+                $grade = optional($student->grade)->grade_name;
+
                 return [
                     'id' => $student->id,
-                    'text' =>
-                    "{$student->custom_id} - {$student->full_name}",
+                    'text' => trim($student->custom_id . ' - ' . $name . ($grade ? " ({$grade})" : '')),
                 ];
             });
     }

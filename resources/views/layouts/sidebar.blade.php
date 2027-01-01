@@ -95,6 +95,7 @@
             */
             $hasCourses = \App\Support\Features::enabled('courses');
             $hasWelfare = \App\Support\Features::enabled('welfare');
+            $hasCashClosing = \App\Support\Features::enabled('cash_closing');
             $hasBulkSms = \App\Support\Features::enabled('bulk_sms');
             $hasLms = \App\Support\Features::enabled('lms') && config('services.nexora.lms_url');
 
@@ -187,6 +188,8 @@
                     'title' => 'Finance',
                     'icon' => 'bi-wallet-fill',
                     'items' => [
+                        ['Cash Closing', 'bi-safe', 'cash-closing.index', ['cash-closing.index', 'cash-closing.show'], $hasCashClosing && $isUser],
+                        ['Cash Drawers', 'bi-safe2', 'cash-closing.sessions', ['cash-closing.sessions'], $hasCashClosing && $isBranchAdmin],
                         ['Extra Incomes', 'bi-plus-circle-fill', 'admin.extra-incomes.index', ['admin.extra-incomes.*'], $canExtraIncomes],
                         ['Institute Expenses', 'bi-dash-circle-fill', 'admin.institute-expenses.index', ['admin.institute-expenses.*'], $canInstituteExpenses],
                         ['Institute Income', 'bi-bar-chart-line-fill', 'reports.institute-income.index', ['reports.institute-income.*'], $canInstituteIncome],

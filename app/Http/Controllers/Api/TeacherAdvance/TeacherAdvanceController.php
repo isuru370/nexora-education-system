@@ -45,14 +45,29 @@ class TeacherAdvanceController extends Controller
         }
 
         $now = now();
+        // salary day: up to that day an advance goes to last month's salary while it is not paid
+        [$salaryYear, $salaryMonth] = \App\Support\SalaryDay::defaultMonth();
+        $previousMonth = $salaryYear !== $now->year || $salaryMonth !== $now->month;
 
         try {
             $income = $this->salaryService->monthlyIncome($branchId, $now->year, $now->month);
+            $previous = $previousMonth
+                ? collect($this->salaryService->monthlyIncome($branchId, $salaryYear, $salaryMonth)['data'] ?? [])->keyBy('teacher_id')
+                : collect();
         } catch (DomainException $e) {
             return $this->fail(\App\Support\ErrorDetail::safe($e), 403);
         }
 
-        $teachers = collect($income['data'] ?? [])->map(fn (array $row) => [
+        $previousLabel = \Carbon\Carbon::create($salaryYear, $salaryMonth, 1)->format('F Y');
+
+        $teachers = collect($income['data'] ?? [])
+            ->map(function (array $row) use ($previous, $previousLabel, $now) {
+                $before = $previous->get($row['teacher_id']);
+                $usePrevious = $before && $before['status'] !== 'paid';
+
+                return ($usePrevious ? $before : $row) + ['salary_month' => $usePrevious ? $previousLabel : $now->format('F Y')];
+            })
+            ->map(fn (array $row) => [
             'id' => $row['teacher_id'],
             'custom_id' => $row['teacher_custom_id'],
             'name' => $row['teacher_name'],
@@ -61,6 +76,7 @@ class TeacherAdvanceController extends Controller
             'deductions' => round((float) $row['deduction'] + (float) $row['other'] + (float) ($row['welfare'] ?? 0), 2),
             'salary_paid' => $row['status'] === 'paid',
             'available' => $row['status'] === 'paid' ? 0.0 : round(max((float) $row['calculated_net'], 0), 2),
+            'salary_month' => $row['salary_month'],
         ])->values();
 
         return response()->json([
@@ -105,7 +121,7 @@ class TeacherAdvanceController extends Controller
         }
 
         $teacher = Teacher::withTrashed()->find($payment->teacher_id, ['id', 'custom_id', 'full_name']);
-        $now = now();
+        $now = \Carbon\Carbon::parse($payment->salary_month ?? now());
         $income = collect($this->salaryService->monthlyIncome((int) $payment->branch_id, $now->year, $now->month)['data'] ?? [])
             ->firstWhere('teacher_id', $payment->teacher_id);
 
@@ -127,7 +143,7 @@ class TeacherAdvanceController extends Controller
                 'date' => $payment->payment_date instanceof \DateTimeInterface
                     ? $payment->payment_date->format('Y-m-d')
                     : substr((string) $payment->payment_date, 0, 10),
-                'time' => $now->format('h:i A'),
+                'time' => now()->format('h:i A'),
                 'month' => $now->format('F Y'),
                 'paid_by' => optional($request->user())->name,
                 'month_advance_total' => round((float) ($income['advance'] ?? $payment->amount), 2),
