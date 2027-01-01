@@ -52,11 +52,18 @@ class StudentClassEnrollmentController extends Controller
                 'exists:class_category_fees,id',
             ],
 
+            // an existing option, or a new fee typed in the app (half card, special fee...)
             'class_category_fee_option_id' => [
-                'required',
+                'required_without:new_fee_option',
+                'nullable',
                 'integer',
                 'exists:class_category_fee_options,id',
             ],
+
+            'new_fee_option' => ['nullable', 'array'],
+            'new_fee_option.label' => ['nullable', 'string', 'max:100'],
+            'new_fee_option.fee' => ['required_with:new_fee_option', 'numeric', 'min:0', 'max:10000000'],
+            'new_fee_option.reason' => ['nullable', 'string', 'max:200'],
 
             'is_free_card' => [
                 'nullable',
@@ -72,6 +79,9 @@ class StudentClassEnrollmentController extends Controller
                 'nullable',
                 'string',
             ],
+        ], [
+            'class_category_fee_option_id.required_without' => 'Choose a fee option, or enter a new fee.',
+            'new_fee_option.fee.required_with' => 'Enter the fee.',
         ]);
 
         try {
@@ -100,6 +110,9 @@ class StudentClassEnrollmentController extends Controller
 
                     'class_category_fee_option_id' =>
                         $enrollment->class_category_fee_option_id,
+
+                    'fee_option_label' =>
+                        optional($enrollment->classCategoryFeeOption)->label,
 
                     'is_active' =>
                         (bool) $enrollment->is_active,
@@ -161,10 +174,16 @@ class StudentClassEnrollmentController extends Controller
             ],
 
             'class_category_fee_option_id' => [
-                'required',
+                'required_without:new_fee_option',
+                'nullable',
                 'integer',
                 'exists:class_category_fee_options,id',
             ],
+
+            'new_fee_option' => ['nullable', 'array'],
+            'new_fee_option.label' => ['nullable', 'string', 'max:100'],
+            'new_fee_option.fee' => ['required_with:new_fee_option', 'numeric', 'min:0', 'max:10000000'],
+            'new_fee_option.reason' => ['nullable', 'string', 'max:200'],
 
             'is_free_card' => [
                 'nullable',

@@ -45,7 +45,7 @@ class IncomeReportApiTest extends TestCase
             'class_payment_config_id' => $config, 'teacher_id' => $this->inst['teacher'], 'payment_amount' => 2000,
             'teacher_percentage' => 60, 'organizer_percentage' => 0, 'institution_percentage' => 40,
             'teacher_amount' => 1140, 'organizer_amount' => 0, 'institution_amount' => 860,
-            'payment_date' => '2026-10-05 09:00:00', 'created_at' => now(), 'updated_at' => now(),
+            'payment_date' => '2026-10-05 09:00:00', 'salary_month' => '2026-10-01', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         // the cashier can open it too

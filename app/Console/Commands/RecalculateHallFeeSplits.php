@@ -64,7 +64,7 @@ class RecalculateHallFeeSplits extends Command
                     continue;   // already right
                 }
 
-                $month = Carbon::parse($snapshot->payment_date)->format('Y-m');
+                $month = Carbon::parse($snapshot->salary_month ?? $snapshot->payment_date)->format('Y-m');
                 if (!$this->option('include-paid-salaries') && isset($paidSalaries[$snapshot->branch_id . '|' . $snapshot->teacher_id . '|' . $month])) {
                     $lockedRows++;
                     continue;

@@ -65,4 +65,10 @@ return [
         'description' => 'NexoraIT EDU product page on "/" (welcome.blade.php). Off = "/" opens the login page.',
     ],
 
+    // Each cashier opens a cash drawer with a float, closes it by counting
+    // the notes (difference + reason), and an admin receives the money.
+    'cash_closing' => [
+        'name' => 'Cash closing',
+        'description' => 'Finance > Cash Closing: each cashier counts the drawer at the end of the day; admins receive it.',
+    ],
 ];
