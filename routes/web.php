@@ -2336,6 +2336,22 @@ Route::prefix('student-class-enrollments')
 
         /*
         |------------------------------------------------------------------
+        | Quick enroll: one student, many classes — Admin only
+        |------------------------------------------------------------------
+        */
+        Route::controller(\App\Http\Controllers\Web\StudentClassEnrollment\QuickEnrollController::class)
+            ->prefix('quick')
+            ->name('quick.')
+            ->middleware('role:SUPER_ADMIN,ADMIN,BRANCH_ADMIN')
+            ->group(function () {
+                Route::get('/', 'page')->name('page');
+                Route::get('/student/{student}', 'student')->whereNumber('student')->name('student');
+                Route::get('/classes', 'classes')->name('classes');
+                Route::post('/', 'store')->name('store');
+            });
+
+        /*
+        |------------------------------------------------------------------
         | Category-wise Students List — all users
         |------------------------------------------------------------------
         */
