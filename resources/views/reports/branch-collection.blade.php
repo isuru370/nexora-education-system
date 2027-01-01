@@ -205,7 +205,7 @@
                             <thead>
                                 <tr>
                                     <th>Branch</th>
-                                    <th class="tw:text-right!">Teacher Salaries</th>
+                                    <th class="tw:text-right!" title="By salary month: a December salary paid in January is in December">Teacher Salaries <small>(salary month)</small></th>
                                     <th class="tw:text-right!">Teacher Advances</th>
                                     <th class="tw:text-right!">Organizer</th>
                                     <th class="tw:text-right!">Institute</th>

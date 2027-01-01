@@ -17,6 +17,7 @@ class TeacherPayment extends Model
         'payment_type',
         'amount',
         'payment_date',
+        'salary_month',
         'reason_code',
         'reason',
         'status',
@@ -26,7 +27,22 @@ class TeacherPayment extends Model
     protected $casts = [
         'amount' => 'decimal:2',
         'payment_date' => 'date',
+        'salary_month' => 'date',
     ];
+
+    protected static function booted(): void
+    {
+        // Salary month: by the salary day rule (App\Support\SalaryDay)
+        static::saving(function (TeacherPayment $payment) {
+            if ($payment->payment_date && $payment->salary_month === null) {
+                $payment->salary_month = \App\Support\SalaryDay::salaryMonthForTeacherPayment(
+                    $payment->payment_date,
+                    (int) $payment->teacher_id,
+                    (int) $payment->branch_id
+                )->toDateString();
+            }
+        });
+    }
 
     /*
     |--------------------------------------------------------------------------

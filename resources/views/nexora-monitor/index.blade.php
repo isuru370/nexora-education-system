@@ -64,6 +64,7 @@
         </div>
         <div class="actions">
             <a class="btn" href="{{ route('nexora-monitor.index') }}">Refresh</a>
+            <a class="btn" href="{{ route('nexora-monitor.banners.index') }}">🎉 Dashboard banners</a>
             <form method="POST" action="{{ route('nexora-monitor.send') }}">
                 @csrf
                 <button class="btn primary" type="submit" @disabled(!$email) title="{{ $email ? 'To: ' . $email : 'NEXORA_MONITOR_EMAIL is not set' }}">Email report now</button>

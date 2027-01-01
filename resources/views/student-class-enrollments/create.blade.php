@@ -21,6 +21,11 @@
         </div>
 
         <div>
+            <a href="{{ route('student-class-enrollments.quick.page') }}"
+               class="ui-btn ui-btn-primary tw:mr-2!">
+                <i class="bi bi-lightning-charge-fill tw:mr-1!"></i>
+                Quick Enroll
+            </a>
             <a href="{{ route('student-class-enrollments.index') }}"
                class="ui-btn ui-btn-outline-secondary">
                 <i class="bi bi-arrow-left tw:mr-1!"></i>

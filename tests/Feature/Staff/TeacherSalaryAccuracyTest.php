@@ -200,7 +200,7 @@ class TeacherSalaryAccuracyTest extends TestCase
             'teacher_id' => $this->inst['teacher'], 'payment_amount' => 2000, 'teacher_percentage' => 60,
             'institution_percentage' => 40, 'teacher_amount' => 1200, 'institution_amount' => 800,
             // dated in September (before the salary), created today by the import
-            'payment_date' => '2026-09-20 09:00:00', 'created_at' => now(), 'updated_at' => now(),
+            'payment_date' => '2026-09-20 09:00:00', 'salary_month' => '2026-09-01', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         $this->assertSame(0.0, app(TeacherSalaryCalculator::class)->forTeacher($this->inst['teacher'], $this->inst['b1'], 2026, 10)['carried']);

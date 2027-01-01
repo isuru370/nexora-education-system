@@ -9,11 +9,14 @@ use App\Http\Requests\Web\TeacherSalary\TeacherSalaryFilterRequest;
 use App\Jobs\SendTeacherSalarySlip;
 use App\Models\Teacher;
 use App\Models\TeacherSalary;
+use App\Models\ActivityLog;
+use App\Support\SalaryDay;
 use App\Support\TeacherSalaryEmail;
 use App\Services\Web\TeacherSalary\TeacherSalaryPaymentService;
 use App\Services\Web\TeacherSalary\TeacherSalaryService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Throwable;
 
 class TeacherSalaryController extends Controller
@@ -28,8 +31,10 @@ class TeacherSalaryController extends Controller
      */
     public function index(TeacherSalaryFilterRequest $request)
     {
-        $year = $request->year();
-        $month = $request->month();
+        // salary day: in the first days of a month the page opens on last month
+        [$defaultYear, $defaultMonth] = SalaryDay::defaultMonth();
+        $year = $request->year($defaultYear);
+        $month = $request->month($request->filled('year') ? null : $defaultMonth);
 
         try {
             $branchId = $this->salaryService->resolveBranchId($request->branchId());
@@ -48,7 +53,61 @@ class TeacherSalaryController extends Controller
             'branch' => $data['branch'],
             'branchId' => $branchId,
             'branches' => $this->salaryService->branchOptions(),
+            'salaryDay' => SalaryDay::rule(),
+            'salaryDayEarliest' => SalaryDay::earliestFrom(),
+            'salaryCutoff' => SalaryDay::cutoff($year, $month),
         ]);
+    }
+
+    /**
+     * Salary day setting (Admin, whole institute). See App\Support\SalaryDay.
+     */
+    public function salaryDayUpdate(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'salary_day' => ['required', 'integer', 'min:0', 'max:' . SalaryDay::MAX_DAY],
+            'salary_day_from' => ['nullable', 'date_format:Y-m'],
+        ], [
+            'salary_day.max' => 'Salary day must be between 1 and ' . SalaryDay::MAX_DAY . ' (0 = off).',
+        ]);
+
+        $old = SalaryDay::rule();
+
+        try {
+            $moved = SalaryDay::save((int) $validated['salary_day'], $validated['salary_day_from'] ?? null);
+        } catch (DomainException $e) {
+            return back()->with('error', \App\Support\ErrorDetail::safe($e));
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'Failed to save the salary day.');
+        }
+
+        $new = SalaryDay::rule();
+
+        ActivityLog::create([
+            'branch_id' => null,
+            'table_name' => 'system_settings',
+            'record_id' => 0,
+            'action' => 'salary_day_updated',
+            'old_values' => ['day' => $old['day'], 'from' => $old['from']],
+            'new_values' => ['day' => $new['day'], 'from' => $new['from']] + $moved,
+            'user_id' => auth()->id(),
+        ]);
+
+        $message = $new['enabled']
+            ? 'Salary day saved: ' . $this->ordinal($new['day']) . ' of the next month, from '
+                . \Carbon\Carbon::parse($new['from'] . '-01')->format('F Y') . ' salaries.'
+            : 'Salary day is off. Salaries use the fees received in each month.';
+
+        return back()->with('success', $message);
+    }
+
+    protected function ordinal(int $day): string
+    {
+        $suffix = ($day % 100 >= 11 && $day % 100 <= 13) ? 'th' : (['th', 'st', 'nd', 'rd'][$day % 10] ?? 'th');
+
+        return $day . $suffix;
     }
 
     /**

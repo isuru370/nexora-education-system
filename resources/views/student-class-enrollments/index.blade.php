@@ -100,8 +100,11 @@
             </div>
 
             <div class="header-buttons">
-                <a href="{{ route('student-class-enrollments.create') }}" class="nx-btn nx-btn-primary">
-                    <i class="bi bi-plus-lg"></i> Add Enrollment
+                <a href="{{ route('student-class-enrollments.quick.page') }}" class="nx-btn nx-btn-primary">
+                    <i class="bi bi-lightning-charge-fill"></i> Quick Enroll
+                </a>
+                <a href="{{ route('student-class-enrollments.create') }}" class="nx-btn nx-btn-light">
+                    <i class="bi bi-plus-lg"></i> Simple form
                 </a>
                 <button type="button" class="nx-btn nx-btn-light" disabled>
                     <i class="bi bi-file-earmark-excel-fill"></i> Export
