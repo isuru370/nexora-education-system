@@ -118,7 +118,7 @@ class ReceiptAndAdvanceDeleteTest extends TestCase
     {
         $id = DB::table('teacher_payments')->insertGetId([
             'branch_id' => $this->inst['b1'], 'teacher_id' => $this->inst['teacher'], 'user_id' => $this->inst['admin']->id,
-            'payment_type' => 'advance', 'amount' => 500, 'payment_date' => '2026-10-15', 'status' => 'paid',
+            'payment_type' => 'advance', 'amount' => 500, 'payment_date' => '2026-10-15', 'salary_month' => '2026-10-01', 'status' => 'paid',
             'created_at' => now(), 'updated_at' => now(),
         ]);
 

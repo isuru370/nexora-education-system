@@ -96,7 +96,13 @@ class AnnualReportService
 
         $admissions = $this->sumByMonth($this->query->admissionPayments($filter), 'paid_at');
         $extraIncome = $this->sumByMonth($this->query->extraIncomes($filter), 'income_date');
-        $teacherSalaries = $this->sumByMonth($this->query->teacherSalaries($filter), 'paid_at', 'net_amount');
+        // by salary month: a December salary paid in January is in December
+        $teacherSalaries = $this->query->teacherSalariesBySalaryMonth($filter)
+            ->where('salary_year', (int) $filter->from->year)
+            ->groupBy('salary_month')
+            ->selectRaw('salary_month as month, COALESCE(SUM(net_amount), 0) as total')
+            ->get()
+            ->mapWithKeys(fn ($row) => [(int) $row->month => (float) $row->total]);
         $teacherAdvances = $this->sumByMonth($this->query->teacherCashPayments($filter), 'payment_date');
         $organizerPayments = $this->sumByMonth($this->query->organizerPayments($filter), 'payment_date');
         $instituteExpenses = $this->sumByMonth($this->query->instituteExpenses($filter), 'payment_date');

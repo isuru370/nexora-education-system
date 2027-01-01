@@ -418,7 +418,12 @@ class StudentService
                     });
                 }
             )
+            ->with('grade:id,grade_name')
+            // an ID typed exactly comes first; students with no full name are not first
+            ->orderByRaw('CASE WHEN custom_id = ? THEN 0 ELSE 1 END', [$search])
+            ->orderByRaw("CASE WHEN full_name IS NULL OR full_name = '' THEN 1 ELSE 0 END")
             ->orderBy('full_name')
+            ->orderBy('initial_name')
             ->limit(20)
             ->get();
     }

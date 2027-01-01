@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
  */
 class NexoraMonitorController extends Controller
 {
-    private const SESSION_KEY = 'nexora_monitor_until';
+    public const SESSION_KEY = 'nexora_monitor_until';
 
     private const HOURS = 12;
 
