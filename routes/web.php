@@ -2599,6 +2599,19 @@ Route::prefix('nexora-monitor')
         Route::post('/send', 'send')->middleware('throttle:5,1')->name('send');
     });
 
+// Nexora Monitor > Banners: festival / new feature banners for the dashboards
+// of every institute (same monitor password)
+Route::prefix('nexora-monitor/banners')
+    ->name('nexora-monitor.banners.')
+    ->controller(\App\Http\Controllers\Web\System\NexoraBannersController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('/{banner}', 'update')->whereNumber('banner')->name('update');
+        Route::post('/{banner}/toggle', 'toggle')->whereNumber('banner')->name('toggle');
+        Route::delete('/{banner}', 'destroy')->whereNumber('banner')->name('destroy');
+    });
+
 /*
 |--------------------------------------------------------------------------
 | Student Display (a tablet facing the student, beside the cashier)
