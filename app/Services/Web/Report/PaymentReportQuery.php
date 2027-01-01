@@ -216,6 +216,21 @@ class PaymentReportQuery
             ->whereBetween('paid_at', [$filter->from, $filter->to]);
     }
 
+    /**
+     * Paid teacher salaries OF the months in the filter (salary_year / salary_month),
+     * whenever they were paid: a December salary paid on 08 Jan is a December cost.
+     */
+    public function teacherSalariesBySalaryMonth(ReportFilter $filter): Builder
+    {
+        $fromKey = $filter->from->year * 100 + $filter->from->month;
+        $toKey = $filter->to->year * 100 + $filter->to->month;
+
+        return TeacherSalary::query()
+            ->where('status', 'paid')
+            ->whereIn('branch_id', $filter->branchIds)
+            ->whereRaw('(salary_year * 100 + salary_month) BETWEEN ? AND ?', [$fromKey, $toKey]);
+    }
+
     /** Salary / advance / other paid to organizers */
     public function organizerPayments(ReportFilter $filter): Builder
     {

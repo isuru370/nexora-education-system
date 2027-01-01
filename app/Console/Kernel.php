@@ -50,6 +50,14 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->when(fn () => \App\Services\System\MonitorSites::enabled());
 
+        // Dashboard banners made by Nexora on the monitor site (cache only;
+        // a down monitor site keeps the last list)
+        $schedule->command('banners:sync')
+            ->everyTenMinutes()
+            ->withoutOverlapping(5)
+            ->runInBackground()
+            ->when(fn () => \App\Services\System\MonitorSites::enabled() || (string) config('services.nexora.monitor_key') !== '');
+
         $schedule->command('backup:database')
             ->dailyAt('02:15')
             ->timezone('Asia/Colombo');

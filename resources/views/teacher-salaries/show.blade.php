@@ -248,7 +248,7 @@
                         </button>
                     @elseif($data['can_pay'])
                         <form method="POST" action="{{ route('teacher-salaries.pay', $teacher->id) }}"
-                            onsubmit="return confirm('Pay LKR {{ number_format($data['net_payable'], 2) }} to {{ addslashes($teacher->full_name) }} for {{ $monthLabel }}?');">
+                            onsubmit="return confirm('Pay LKR {{ number_format($data['net_payable'], 2) }} to {{ addslashes($teacher->full_name) }} for {{ $monthLabel }}?{{ $data['pay_warning'] ? ' ' . addslashes($data['pay_warning']) : '' }}');">
                             @csrf
                             <input type="hidden" name="branch_id" value="{{ $branchId }}">
                             <input type="hidden" name="year" value="{{ $selectedYear }}">
@@ -351,6 +351,11 @@
                         <i class="bi bi-check-circle-fill tw:mr-2!"></i>
                         Salary has been paid. Advances and deductions for {{ $monthLabel }} are locked.
                     </div>
+                @elseif($data['can_pay'] && $data['pay_warning'])
+                    <div class="ui-alert ui-alert-info custom-alert tw:mb-0!">
+                        <i class="bi bi-info-circle-fill tw:mr-2!"></i>
+                        <strong>{{ $data['pay_warning'] }}</strong>
+                    </div>
                 @elseif($data['can_pay'])
                     <div class="ui-alert ui-alert-success custom-alert tw:mb-0!">
                         <i class="bi bi-check-circle-fill tw:mr-2!"></i>
@@ -420,7 +425,11 @@
                                     min="{{ $data['month_start'] }}" max="{{ $data['month_end'] }}"
                                     value="{{ old('payment_date', min(now()->toDateString(), $data['month_end'])) }}" required>
                                 <small class="tw:text-bs-secondary-color! tw:block! tw:mt-1!">
-                                    Must be a date in {{ $monthLabel }}.
+                                    @if($data['salary_cutoff'] && $data['month_end'] > $data['month_start'] && \Carbon\Carbon::parse($data['month_end'])->month !== (int) $selectedMonth)
+                                        A date in {{ $monthLabel }}, or up to the salary day ({{ $data['salary_cutoff']->format('d M') }}).
+                                    @else
+                                        Must be a date in {{ $monthLabel }}.
+                                    @endif
                                 </small>
                             </div>
 

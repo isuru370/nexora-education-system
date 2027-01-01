@@ -221,6 +221,70 @@ class StudentClassService
     }
 
     /**
+     * "Add many classes": one class per grade row, each made exactly like a
+     * single new class (payment config, category fees, ongoing). All or
+     * nothing. A grade that already has an active class of this teacher,
+     * subject and medium in the branch stops the save.
+     *
+     * @return \Illuminate\Support\Collection<int, StudentClass>
+     *
+     * @throws ValidationException
+     */
+    public function storeMany(array $data): \Illuminate\Support\Collection
+    {
+        $branchId = (int) $data['branch_id'];
+
+        $this->ensureBranchAccess($branchId);
+
+        $rows = $data['rows'];   // keyed by grade id
+
+        $existing = StudentClass::query()
+            ->where('branch_id', $branchId)
+            ->where('teacher_id', (int) $data['teacher_id'])
+            ->where('subject_id', (int) $data['subject_id'])
+            ->where('medium', $data['medium'])
+            ->where('is_active', true)
+            ->whereIn('grade_id', array_map(fn ($row) => (int) $row['grade_id'], $rows))
+            ->get(['id', 'grade_id', 'class_name'])
+            ->keyBy('grade_id');
+
+        $errors = [];
+        foreach ($rows as $i => $row) {
+            if ($found = $existing->get((int) $row['grade_id'])) {
+                $errors["rows.$i.grade_id"] = 'This grade already has an active class: ' . $found->class_name . '.';
+            }
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return DB::transaction(function () use ($data, $rows) {
+            return collect($rows)->map(fn (array $row) => $this->store([
+                'branch_id' => $data['branch_id'],
+                'class_name' => trim($row['class_name']),
+                'class_type' => $data['class_type'],
+                'medium' => $data['medium'],
+                'teacher_id' => $data['teacher_id'],
+                'subject_id' => $data['subject_id'],
+                'grade_id' => $row['grade_id'],
+                'organizer_id' => ((float) ($row['organizer_percentage'] ?? 0)) > 0 ? ($data['organizer_id'] ?? null) : null,
+                'teacher_percentage' => $row['teacher_percentage'],
+                'organizer_percentage' => $row['organizer_percentage'] ?? 0,
+                'institution_percentage' => $row['institution_percentage'],
+                'is_active' => (bool) ($data['is_active'] ?? false),
+                'payment_type' => $data['payment_type'] ?? 'monthly',
+                'fees' => collect($row['fees'])->map(fn ($fee, $categoryId) => [
+                    'category_id' => (int) $categoryId,
+                    'is_active' => true,
+                    'default' => 0,
+                    'options' => [['label' => 'Normal', 'fee' => $fee, 'is_active' => true]],
+                ])->values()->all(),
+            ]));
+        });
+    }
+
+    /**
      * Get one class and its details.
      */
     public function getDetails(StudentClass $studentClass): array
@@ -548,6 +612,11 @@ class StudentClassService
                 'subject',
                 'grade',
                 'paymentConfig.organizer',
+                // fees: each category with its fee options (Normal, Half, Free card...)
+                'categoryFees' => fn ($query) => $query->with([
+                    'category:id,category_name',
+                    'feeOptions' => fn ($options) => $options->orderByDesc('is_default')->orderBy('fee'),
+                ])->orderBy('class_category_id'),
             ])
             ->latest('student_classes.id')
             ->get();

@@ -6,6 +6,8 @@
 
     <div class="ui-container-fluid tw:py-6!">
 
+    @include('partials.dashboard-banners')
+
         {{-- Page Header --}}
         <div class="tw:flex! tw:flex-wrap! tw:justify-between! tw:items-center! tw:mb-6!">
 

@@ -38,7 +38,7 @@ class TeacherWelfareTest extends TestCase
             'class_payment_config_id' => DB::table('class_payment_configs')->where('student_class_id', $i['c1'])->value('id'),
             'teacher_id' => $i['teacher'], 'payment_amount' => 2000, 'teacher_percentage' => 60,
             'institution_percentage' => 40, 'teacher_amount' => 1200, 'institution_amount' => 800,
-            'payment_date' => '2026-10-05 09:00:00', 'created_at' => now(), 'updated_at' => now(),
+            'payment_date' => '2026-10-05 09:00:00', 'salary_month' => '2026-10-01', 'created_at' => now(), 'updated_at' => now(),
         ]);
         DB::table('teacher_branches')->insert(['teacher_id' => $i['teacher'], 'branch_id' => $i['b1']]);
 

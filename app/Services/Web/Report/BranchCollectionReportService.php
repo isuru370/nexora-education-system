@@ -62,7 +62,8 @@ class BranchCollectionReportService
 
         $admissions = $this->sumByBranch($this->query->admissionPayments($filter));
         $extraIncome = $this->sumByBranch($this->query->extraIncomes($filter));
-        $teacherSalaries = $this->sumByBranch($this->query->teacherSalaries($filter), 'net_amount');
+        // by salary month: salaries OF the months in the filter, whenever paid
+        $teacherSalaries = $this->sumByBranch($this->query->teacherSalariesBySalaryMonth($filter), 'net_amount');
         $teacherAdvances = $this->sumByBranch($this->query->teacherCashPayments($filter));
         $organizerPayments = $this->sumByBranch($this->query->organizerPayments($filter));
         $instituteExpenses = $this->sumByBranch($this->query->instituteExpenses($filter));
