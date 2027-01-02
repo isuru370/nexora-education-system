@@ -3,14 +3,16 @@
 namespace App\Support;
 
 /**
- * This institute's name / tagline / logo, from .env (INSTITUTE_*).
+ * This institute's name / tagline / logo, from .env (INSTITUTE_*); the
+ * code is given by the Parent Hub.
  * Used by the staff app (GET /api/institute) and the Parent Hub.
  */
 class InstituteInfo
 {
+    /** The code the Parent Hub gave (INS0001...), after parenthub:register */
     public static function code(): ?string
     {
-        return config('services.institute.code') ?: null;
+        return \App\Services\ParentHub\ParentHubService::savedCode();
     }
 
     public static function name(): string

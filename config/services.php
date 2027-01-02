@@ -75,6 +75,7 @@ return [
 
     'institute' => [
 
+        // not used: the Parent Hub gives the code (ParentHubService::savedCode)
         'code' => env('INSTITUTE_CODE'),
 
         'name' => env('INSTITUTE_NAME'),

@@ -473,7 +473,7 @@ class DeployCheckService
             $notes[] = 'CONTACT_MOBILE is empty';
         }
 
-        $text = config('services.institute.code') . ' -> ' . $url;
+        $text = (\App\Support\InstituteInfo::code() ?: 'code given by the hub') . ' -> ' . $url;
 
         return $notes ? $this->warn($text . ' (' . implode(', ', $notes) . ')') : $this->ok($text);
     }
@@ -494,7 +494,7 @@ class DeployCheckService
             $payload = app(ParentHubService::class)->institutePayload();
             $saved = $result['data'] ?? [];
 
-            return $this->ok('Saved: ' . ($saved['code'] ?? $payload['institute_code'])
+            return $this->ok('Saved: ' . ($saved['code'] ?? $payload['institute_code'] ?? '?')
                 . ' - ' . ($saved['name'] ?? $payload['institute_name'])
                 . ' (' . $payload['api_url'] . ')');
         });
