@@ -9,6 +9,27 @@ use Illuminate\Support\Str;
 
 class ParentHubService
 {
+    /**
+     * The code the Parent Hub gave this institute (INS0001...). The hub
+     * makes it from the web address on the first parenthub:register; it is
+     * kept here, not typed in .env.
+     */
+    public const CODE_KEY = 'parent_hub_institute_code';
+
+    public static function savedCode(): ?string
+    {
+        $code = \App\Models\SystemSetting::query()->where('key', self::CODE_KEY)->value('value');
+
+        return filled($code) ? (string) $code : null;
+    }
+
+    protected function saveCode(?string $code): void
+    {
+        if (filled($code) && $code !== self::savedCode()) {
+            \App\Models\SystemSetting::query()->updateOrCreate(['key' => self::CODE_KEY], ['value' => $code]);
+        }
+    }
+
     public function registerStudent(
         string $username,
         string $studentCustomId
@@ -32,8 +53,10 @@ class ParentHubService
                         'student_custom_id' =>
                         $studentCustomId,
 
-                        'institute_code' =>
-                        config('services.institute.code'),
+                        // the hub finds the institute by its web address
+                        'api_url' => rtrim((string) config('app.url'), '/'),
+
+                        'institute_code' => self::savedCode(),
 
                         'status' => true,
                     ]
@@ -84,7 +107,6 @@ class ParentHubService
         foreach ([
             'PARENT_HUB_URL' => config('services.parent_hub.url'),
             'PARENT_HUB_SECRET' => config('services.parent_hub.secret'),
-            'INSTITUTE_CODE' => config('services.institute.code'),
         ] as $key => $value) {
             if (blank($value)) {
                 $missing[] = $key;
@@ -104,7 +126,8 @@ class ParentHubService
 
         return [
             'secret_key' => config('services.parent_hub.secret'),
-            'institute_code' => config('services.institute.code'),
+            // null the first time: the hub gives the code and it is saved
+            'institute_code' => self::savedCode(),
             'institute_name' => InstituteInfo::name(),
             'api_url' => $appUrl,
             'contact_email' => config('services.institute.contact_email') ?: null,
@@ -138,6 +161,8 @@ class ParentHubService
         }
 
         if ($response->successful()) {
+            $this->saveCode($response->json('data.code'));
+
             return $this->result(true, true, $response->status(), 'Saved', (array) $response->json('data'));
         }
 

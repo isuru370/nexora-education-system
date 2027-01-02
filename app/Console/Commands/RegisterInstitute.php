@@ -44,8 +44,9 @@ class RegisterInstitute extends Command
             return self::FAILURE;
         }
 
-        $payload = $this->parentHubService->institutePayload();
-        $this->info('Institute registered successfully: ' . $payload['institute_code'] . ' - ' . $payload['institute_name']);
+        $saved = $result['data'] ?? [];
+        $this->info('Institute registered successfully: ' . ($saved['code'] ?? '?') . ' - '
+            . ($saved['name'] ?? $this->parentHubService->institutePayload()['institute_name']));
 
         return self::SUCCESS;
     }
