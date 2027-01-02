@@ -15,12 +15,13 @@ class InstituteInfoTest extends TestCase
     {
         config([
             'app.url' => 'https://mihisara.nexorait.lk/',
-            'services.institute.code' => 'MHEI',
             'services.institute.name' => 'Mihisara Education Institute',
             'services.institute.tagline' => 'Towards a bright future',
             'services.institute.logo' => 'logo/logo.png',
             'services.institute.short_name' => null,
         ]);
+        // the code comes from the Parent Hub (saved at parenthub:register)
+        \App\Models\SystemSetting::query()->create(['key' => \App\Services\ParentHub\ParentHubService::CODE_KEY, 'value' => 'MHEI']);
 
         $this->getJson('/api/institute')->assertOk()->assertExactJson([
             'status' => 'success',

@@ -70,12 +70,28 @@ class DeployParentHubTest extends TestCase
 
         Http::assertSent(fn (Request $r) => $r->url() === 'https://hub.test/api/v1/register-institute'
             && $r['secret_key'] === 'shared-secret'
-            && $r['institute_code'] === 'SHEI'
+            // first time: no code, the hub gives it
+            && $r['institute_code'] === null
             && $r['institute_name'] === 'Savidya Higher Education Institute'
             && $r['api_url'] === 'https://savidya.nexorait.lk'
             && $r['contact_mobile'] === '0771234567'
             && $r['logo'] === 'https://savidya.nexorait.lk/logo/logo.png'
             && $r['app_version'] === '3.0.0');
+
+        // the code the hub gave is kept and sent next time
+        $this->assertSame('SHEI', ParentHubService::savedCode());
+        $this->assertSame('SHEI', app(ParentHubService::class)->institutePayload()['institute_code']);
+    }
+
+    public function test_student_is_registered_with_the_web_address(): void
+    {
+        Http::fake(['hub.test/*' => Http::response(['success' => true])]);
+
+        $this->assertTrue(app(ParentHubService::class)->registerStudent('CS0181', 'CS0181'));
+
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://hub.test/api/v1/register-student'
+            && $r['api_url'] === 'https://savidya.nexorait.lk'
+            && $r['username'] === 'CS0181');
     }
 
     public function test_institute_name_comes_from_institute_name_first(): void
@@ -87,12 +103,12 @@ class DeployParentHubTest extends TestCase
 
     public function test_missing_settings_fail(): void
     {
-        config(['services.parent_hub.secret' => null, 'services.institute.code' => '']);
+        config(['services.parent_hub.secret' => null]);
         Http::fake();
 
         $check = $this->checker()->parentHubSettings();
         $this->assertSame('fail', $check['status']);
-        $this->assertSame('Missing in .env: PARENT_HUB_SECRET, INSTITUTE_CODE', $check['message']);
+        $this->assertSame('Missing in .env: PARENT_HUB_SECRET', $check['message']);
 
         $this->assertSame('fail', $this->checker()->parentHubSync()['status']);
         Http::assertNothingSent();

@@ -189,17 +189,7 @@ class BulkPortalCredentialService
         string $password
     ): string {
 
-        $appName = config('app.name');
-
-        $playStore =
-            "https://play.google.com/apps/internaltest/4700199862235636842";
-
-        return "{$appName} Student Portal\n\n"
-            . "Username: {$username}\n"
-            . "Password: {$password}\n\n"
-            . "Download Parent App:\n"
-            . "{$playStore}\n\n"
-            . "Please keep your login details secure.";
+        return \App\Support\StudentLoginSms::message($username, $password);
     }
 
     /**

@@ -155,6 +155,20 @@ class StudentController extends Controller
     }
 
     /**
+     * Send the Parent App login (username + new password) to the guardian mobile.
+     */
+    public function sendLogin(int $student, \App\Services\Web\Student\StudentLoginSender $sender)
+    {
+        $studentModel = $this->studentService->findForEdit($student);
+
+        try {
+            return back()->with('success', $sender->send($studentModel));
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
      * Toggle student active status.
      */
     public function toggleActive(int $student)

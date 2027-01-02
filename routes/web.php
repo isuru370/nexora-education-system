@@ -1796,6 +1796,17 @@ Route::prefix('students')
                 'role:SUPER_ADMIN,ADMIN,BRANCH_ADMIN,USER,TEACHER',
             ]);
 
+        // Send the Parent App login details to the guardian mobile
+        Route::post('/{student}/send-login', 'sendLogin')
+            ->whereNumber('student')
+            ->name('send-login')
+            ->middleware([
+                'auth',
+                'user.active',
+                'role:SUPER_ADMIN,ADMIN,BRANCH_ADMIN',
+                'throttle:10,1',
+            ]);
+
         // Toggle Active
         Route::patch('/{student}/toggle-active', 'toggleActive')
             ->whereNumber('student')

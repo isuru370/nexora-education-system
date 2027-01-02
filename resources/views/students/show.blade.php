@@ -39,6 +39,17 @@
                 </div>
 
                 <div class="hero-actions">
+                    @if (in_array(strtoupper(optional(auth()->user()->userType)->code ?? ''), ['SUPER_ADMIN', 'ADMIN', 'BRANCH_ADMIN'], true))
+                        <form method="POST" action="{{ route('students.send-login', $student) }}" style="display:inline"
+                            onsubmit="return confirm('Send the Parent App login to the guardian mobile? A NEW password is made; the old one stops working.');">
+                            @csrf
+                            <button type="submit" class="ui-btn ui-btn-primary custom-btn">
+                                <i class="bi bi-phone-fill tw:mr-1!"></i>
+                                Send login details
+                            </button>
+                        </form>
+                    @endif
+
                     <a href="{{ route('students.edit', $student) }}" class="ui-btn ui-btn-warning custom-btn">
                         <i class="bi bi-pencil-fill tw:mr-1!"></i>
                         Edit
